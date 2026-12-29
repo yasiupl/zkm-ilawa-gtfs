@@ -22,7 +22,7 @@ const REG = path.join(REPO_ROOT, 'operators', S.SLUG, 'registers');
 const registers = loadRegisters(REG);
 const profile = loadOperator(S.SLUG);
 const brand = loadBrand(path.join(REPO_ROOT, 'examples', 'przyklad', 'brand.json'));
-const PROGRAM = 'ztm-gtfs/test';
+const PROGRAM = 'zkm-ilawa-gtfs/test';
 const quiet = createLogger('test', { quiet: true, sink: () => {} });
 const csvOf = (files, name) => parseCsv(String(files.find((f) => f.name === name).data));
 const build = (model = S.syntheticModel(registers), regs = registers) => buildGtfs({ model, registers: regs, profile, brand, programVersion: PROGRAM });
@@ -155,7 +155,7 @@ test('feed_version: skrót manifestu wejść — zmienia się z rejestrem i wers
   assert.ok(a.zip.equals(b.zip), 'ta sama paczka co do bajtu');
   const changed = { ...registers, hashes: { ...registers.hashes, 'trips.json': '0'.repeat(64) } };
   assert.notEqual(build(model, changed).feedVersion, a.feedVersion);
-  const m = buildManifest({ model, registers, profile, brand, programVersion: 'ztm-gtfs/9.9.9' });
+  const m = buildManifest({ model, registers, profile, brand, programVersion: 'zkm-ilawa-gtfs/9.9.9' });
   assert.notEqual(feedVersionOf(m), a.feedVersion);
   assert.equal(a.manifest.pages.length, 1);
   assert.equal(a.manifest.profile.length, 64);
@@ -248,10 +248,10 @@ test('nakładki: wyłączenie NeTEx w instancji nie zmienia paczki ani GeoJSON',
 });
 
 // --- odbiór na danych testowych: paczka z Modelu odtworzonego z wydania referencyjnego
-const DATA = process.env.ZTM_TEST_DATA;
+const DATA = process.env.GTFS_TEST_DATA;
 const REF = DATA && path.join(DATA, 'wydanie-swieta', '2026-09-01-6c8c69ed15.zip');
 
-test('odbiór: rejestry + Model z wydania referencyjnego dają pliki referencyjne (poza nowymi kolumnami)', { skip: !DATA && 'brak ZTM_TEST_DATA' }, async () => {
+test('odbiór: rejestry + Model z wydania referencyjnego dają pliki referencyjne (poza nowymi kolumnami)', { skip: !DATA && 'brak GTFS_TEST_DATA' }, async () => {
   const { modelFromRelease } = await import('./fixtures/package/model-from-release.mjs');
   const refZip = fs.readFileSync(REF);
   const ref = readZip(refZip);

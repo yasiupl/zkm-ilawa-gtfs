@@ -11,7 +11,7 @@ import { loadOperator } from '../src/config.mjs';
 const root = new URL('..', import.meta.url).pathname;
 const REG = path.join(root, 'operators/zkm-ilawa/registers');
 const profile = loadOperator('zkm-ilawa');
-const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'ztm-reg-'));
+const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'gtfs-reg-'));
 const copyRegisters = () => {
   const dir = tmp();
   for (const f of REGISTER_FILES) fs.copyFileSync(path.join(REG, f), path.join(dir, f));
@@ -156,9 +156,9 @@ test('święta liczone bez strefy procesu: Wielkanoc i ruchome święta', () => 
 });
 
 test('przeniesienie rejestrów: bez --apply nic nie zapisuje, z --apply daje pliki z repozytorium', async (t) => {
-  const legacy = process.env.ZTM_LEGACY_DIR;
+  const legacy = process.env.GTFS_LEGACY_DIR;
   if (!legacy || !fs.existsSync(path.join(legacy, 'rejestry'))) {
-    t.skip('brak ZTM_LEGACY_DIR (katalog automatyzacji pierwszej implementacji)');
+    t.skip('brak GTFS_LEGACY_DIR (katalog automatyzacji pierwszej implementacji)');
     return;
   }
   const out = tmp();

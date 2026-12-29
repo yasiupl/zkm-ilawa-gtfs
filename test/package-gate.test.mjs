@@ -42,7 +42,7 @@ const publicFiles = (cfg) => ({
 
 /**
  * Budowa z zepsutym wejściem: odrzucona z powodem `check`, paczka w `rejected/` z powodem,
- * wydanie i pliki pochodne bez zmian, stan dla metryk z `ztm_gate_passed 0`.
+ * wydanie i pliki pochodne bez zmian, stan dla metryk z `gtfs_gate_passed 0`.
  */
 async function expectRejected(env, { model, external, today = TODAY, checks }) {
   const before = publicFiles(env.cfg);
@@ -60,15 +60,15 @@ async function expectRejected(env, { model, external, today = TODAY, checks }) {
   assert.ok(state.findings.error >= 1);
   assert.equal(state.release, env.good.report.release.name, 'bieżące wydanie bez zmian');
   const metrics = renderFamilies(state.families);
-  assert.match(metrics, /^ztm_gate_passed\{operator="zkm-ilawa"\} 0$/m);
-  assert.match(metrics, /^ztm_gate_findings\{operator="zkm-ilawa",severity="error"\} [1-9]/m);
-  assert.match(metrics, new RegExp(`^ztm_release_info\\{operator="zkm-ilawa",release="${env.good.report.release.name}"\\} 1$`, 'm'));
+  assert.match(metrics, /^gtfs_gate_passed\{operator="zkm-ilawa"\} 0$/m);
+  assert.match(metrics, /^gtfs_gate_findings\{operator="zkm-ilawa",severity="error"\} [1-9]/m);
+  assert.match(metrics, new RegExp(`^gtfs_release_info\\{operator="zkm-ilawa",release="${env.good.report.release.name}"\\} 1$`, 'm'));
   const report = JSON.parse(fs.readFileSync(r.reportFile, 'utf8'));
   assert.equal(report.result, 'rejected', 'raport budowy także po odrzuceniu');
   return r;
 }
 
-test('paczka poprawna: 0 błędów walidatora, przechodzi bramkę, stan dla metryk z ztm_gate_passed 1', async () => {
+test('paczka poprawna: 0 błędów walidatora, przechodzi bramkę, stan dla metryk z gtfs_gate_passed 1', async () => {
   const env = await publishedInstance();
   assert.equal(env.good.report.gate.passed, true);
   assert.equal(env.good.report.gate.findings.filter((f) => f.severity === 'error').length, 0);
@@ -78,8 +78,8 @@ test('paczka poprawna: 0 błędów walidatora, przechodzi bramkę, stan dla metr
   assert.equal(state.gate_passed, true);
   assert.equal(typeof state.build_end_ms, 'number');
   assert.equal(state.feed_version, env.good.report.feed_version);
-  assert.match(renderFamilies(state.families), /^ztm_gate_passed\{operator="zkm-ilawa"\} 1$/m);
-  assert.match(renderFamilies(state.families), /^ztm_build_info\{feed_version="2026-09-01-[0-9a-f]{10}-Z1",operator="zkm-ilawa",publisher="[^"]+"\} 1$/m);
+  assert.match(renderFamilies(state.families), /^gtfs_gate_passed\{operator="zkm-ilawa"\} 1$/m);
+  assert.match(renderFamilies(state.families), /^gtfs_build_info\{feed_version="2026-09-01-[0-9a-f]{10}-Z1",operator="zkm-ilawa",publisher="[^"]+"\} 1$/m);
 });
 
 test('usunięty kurs: odjazd ze strony bez odpowiednika („urwany”) blokuje wydanie', async () => {
@@ -204,8 +204,8 @@ test('próg regresji: spadek > 15% kursów, odjazdów albo słupków blokuje; 15
 });
 
 // --- odbiór na danych testowych: wydanie referencyjne przez walidator i jako baza regresji
-const DATA = process.env.ZTM_TEST_DATA;
-test('odbiór: paczka referencyjna 2026-09-01-74ef2fe432 i paczka z jej kursów — 0 błędów walidatora', { skip: !DATA && 'brak ZTM_TEST_DATA' }, async () => {
+const DATA = process.env.GTFS_TEST_DATA;
+test('odbiór: paczka referencyjna 2026-09-01-74ef2fe432 i paczka z jej kursów — 0 błędów walidatora', { skip: !DATA && 'brak GTFS_TEST_DATA' }, async () => {
   const zip = fs.readFileSync(path.join(DATA, 'wydania-14-200', 'releases', '2026-09-01-74ef2fe432.zip'));
   const files = readZip(zip);
   const ref = validateGtfs(files, { profile, registers, today: TODAY }).findings;

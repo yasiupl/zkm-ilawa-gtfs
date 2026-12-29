@@ -145,7 +145,7 @@ export function applyProposals({ doc, dir, confidence = ['wysoka'], only = null,
   // Pełny odczyt na kopii: schematy i spójność między plikami (np. następca w rejestrze).
   let after = before;
   if (Object.keys(out).length) {
-    const stage = fs.mkdtempSync(path.join(os.tmpdir(), 'ztm-uzgadniacz-'));
+    const stage = fs.mkdtempSync(path.join(os.tmpdir(), 'gtfs-uzgadniacz-'));
     try {
       for (const name of REGISTER_FILES) {
         if (out[name] !== undefined) fs.writeFileSync(path.join(stage, name), out[name]);

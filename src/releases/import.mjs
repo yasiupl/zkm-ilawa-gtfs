@@ -1,7 +1,7 @@
 // Przejęcie wydań pierwszej implementacji do archiwum wydań (SPEC 13.2) — przed pierwszą budową,
 // inaczej próg regresji nie ma bazy i pierwsza budowa opublikowałaby cokolwiek (10.3).
 //
-// `ztm wydania-import --operator <slug> --from <katalog z releases.json>`
+// `wydania-import --operator <slug> --from <katalog z releases.json>`
 //
 // Zasady:
 // - wpisy przejmujemy w kolejności i kształcie źródła, bez poprawiania; pliki kopiujemy bez
@@ -116,7 +116,7 @@ export function importReleases({ from, to, now = () => Date.now() }) {
   return { imported: added.length, skipped, files_copied: copied, mismatched, current, entries: added.map((e) => e.wersja) };
 }
 
-/** `ztm wydania-import --operator <slug> --from <katalog>` */
+/** `wydania-import --operator <slug> --from <katalog>` */
 export async function main(args, { cfg, log }) {
   let opts;
   try {

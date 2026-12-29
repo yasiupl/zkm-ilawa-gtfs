@@ -39,7 +39,7 @@ function graph(entry) {
 const FORBIDDEN = ['src/build/', 'src/server/', 'src/registers/', 'src/gate/', 'src/releases/', 'src/reconcile/', 'src/rt/', 'src/tides/', 'src/replay/'];
 
 test('rozpoznawanie importów (żeby test grafu nie przechodził na pusto)', () => {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ztm-importy-'));
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'gtfs-importy-'));
   try {
     const f = path.join(dir, 'a.mjs');
     fs.writeFileSync(f, [

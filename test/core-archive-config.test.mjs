@@ -13,7 +13,7 @@ import { loadInstance, loadOperator, ConfigError } from '../src/config.mjs';
 import { forbidNetwork } from '../src/lib/nonet.mjs';
 
 const TZ = 'Europe/Warsaw';
-const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'ztm-core-'));
+const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'gtfs-core-'));
 const at = (s) => Date.parse(s);
 
 test('archiwum strumienia: doba samowystarczalna, bezZmian tylko w obrębie doby', async () => {
@@ -131,7 +131,7 @@ test('polecenie z błędną konfiguracją kończy się kodem 78 i komunikatem', 
   const { spawnSync } = await import('node:child_process');
   const dir = tmp();
   fs.writeFileSync(path.join(dir, 'instance.json'), '{}');
-  const r = spawnSync(process.execPath, [new URL('../bin/ztm.mjs', import.meta.url).pathname, 'konfiguracja'], { env: { ...process.env, ZTM_CONFIG: path.join(dir, 'instance.json') } });
+  const r = spawnSync(process.execPath, [new URL('../bin/zkm.mjs', import.meta.url).pathname, 'konfiguracja'], { env: { ...process.env, GTFS_CONFIG: path.join(dir, 'instance.json') } });
   assert.equal(r.status, 78);
   assert.match(r.stderr.toString(), /Błąd konfiguracji/);
 });

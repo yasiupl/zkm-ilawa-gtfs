@@ -54,7 +54,7 @@ test('zadanie nocne: wydanie, kalendarz przewoźnika z rozbieżnością wobec re
   assert.equal(state.gate_passed, true);
   assert.equal(state.release, r.steps[0].data.release.name);
   assert.deepEqual(state.nightly.steps.map((s) => s.step), ['build', 'carrier_calendar', 'closed_days']);
-  assert.ok(state.families.some((f) => f.name === 'ztm_gate_passed'));
+  assert.ok(state.families.some((f) => f.name === 'gtfs_gate_passed'));
   // Drugie zadanie: zamknięte doby już są — nie liczy ich od nowa; wydanie bez zmian.
   const r2 = await runNightly({ cfg, slug: S.SLUG, today: '2026-12-09', log: quiet, deps });
   assert.equal(r2.steps[0].status, 'unchanged');

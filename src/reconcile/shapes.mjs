@@ -82,7 +82,7 @@ export function compareShapes({ registers, stops, extract, today, programVersion
   if (!graph.edges.length) {
     summary.note = 'Wycinek nie ma dróg przejezdnych dla autobusu (np. same obiekty przystankowe) — porównania przebiegów nie da się policzyć; kontrola słupków po numerze działa.';
   }
-  const router = `ztm-gtfs ${programVersion}: trasowanie lokalne po wycinku (najszybsza droga, bez sieci)`;
+  const router = `${programVersion}: trasowanie lokalne po wycinku (najszybsza droga, bez sieci)`;
 
   for (const shape of [...registers.shapes.values()].sort((a, b) => (a.variant < b.variant ? -1 : 1))) {
     const variant = registers.variants.get(shape.variant);

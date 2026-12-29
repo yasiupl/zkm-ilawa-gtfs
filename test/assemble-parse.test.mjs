@@ -1,8 +1,8 @@
 // Parsery stron Rozkładu7xp (4.2, krok 3) — każda reguła na zapisanej stronie z archiwum
 // (`test/fixtures/assemble/`, doba 2026-12-08), przypadki brzegowe przez podmianę fragmentu
-// zapisanej strony. Odbiór (ZTM_TEST_DATA): na każdej stronie `r7xp` archiwum liczba odjazdów
+// zapisanej strony. Odbiór (GTFS_TEST_DATA): na każdej stronie `r7xp` archiwum liczba odjazdów
 // parsera równa się liczbie z niezależnego, prostego licznika.
-//   ZTM_TEST_DATA=… node --test test/assemble-parse.test.mjs
+//   GTFS_TEST_DATA=… node --test test/assemble-parse.test.mjs
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -181,8 +181,8 @@ test('rodzaj strony z adresu', () => {
 });
 
 // --- odbiór kroku 3 na archiwum ------------------------------------------------------------
-const DATA = process.env.ZTM_TEST_DATA;
-const skip = !DATA && 'brak ZTM_TEST_DATA';
+const DATA = process.env.GTFS_TEST_DATA;
+const skip = !DATA && 'brak GTFS_TEST_DATA';
 
 for (const [day, want] of [['2026-12-07', { pages: 208, departures: 5455 }], ['2026-12-08', { pages: 208, departures: 5455 }]]) {
   test(`odbiór ${day}: każda strona r7xp — parser liczy tyle odjazdów co prosty licznik`, { skip }, () => {

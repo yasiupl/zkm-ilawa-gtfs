@@ -11,7 +11,7 @@
 // którym z dwóch jest, więc z danych bieżących wychodzi klucz bez numeru.
 //
 // Postać zapisu musi być bajt w bajt taka jak w dotychczasowej implementacji (schemat `Z1`):
-// przejście na ztm-gtfs nie zmienia ani jednego `trip_id`.
+// przejście na ten program nie zmienia ani jednego `trip_id`.
 
 export const SEPARATOR = '-';
 

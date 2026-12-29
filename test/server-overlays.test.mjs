@@ -32,10 +32,10 @@ const PATHS_DEPRECATED = [
   '/v1/trips/{tripId}', '/gtfs/{file}', '/shapes.geojson',
 ];
 const FAMILIES = [
-  'ztm_build_info', 'ztm_release_info', 'ztm_gate_passed', 'ztm_gate_findings', 'ztm_build_age_seconds',
-  'ztm_snapshot_age_seconds', 'ztm_vehicles', 'ztm_binding_vehicles', 'ztm_binding_conflicts_total',
-  'ztm_calendar_mismatch', 'ztm_delay_seconds', 'ztm_punctuality_ratio', 'ztm_raw_archive_bytes',
-  'ztm_raw_archive_last_write_age_seconds', 'ztm_source_requests_total', 'ztm_errors_total',
+  'gtfs_build_info', 'gtfs_release_info', 'gtfs_gate_passed', 'gtfs_gate_findings', 'gtfs_build_age_seconds',
+  'gtfs_snapshot_age_seconds', 'gtfs_vehicles', 'gtfs_binding_vehicles', 'gtfs_binding_conflicts_total',
+  'gtfs_calendar_mismatch', 'gtfs_delay_seconds', 'gtfs_punctuality_ratio', 'gtfs_raw_archive_bytes',
+  'gtfs_raw_archive_last_write_age_seconds', 'gtfs_source_requests_total', 'gtfs_errors_total',
 ];
 
 function concrete(p, release) {
@@ -55,7 +55,7 @@ for (const mode of MODES) {
     let a; // nakładki włączone, marka przykładowa
     let b; // SIRI-Lite i NeTEx wyłączone, te same dane
     let c; // inna marka, te same dane
-    const dataRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'ztm-serwer-dane-'));
+    const dataRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'gtfs-serwer-dane-'));
     before(async () => {
       a = await startFixtureServer({ mode, instance: { dataRoot } });
       b = await startFixtureServer({ mode, instance: { dataRoot, modules: { siri: false, netex: false } } });
@@ -178,12 +178,12 @@ for (const mode of MODES) {
       for (const f of FAMILIES) assert.match(text, new RegExp(`^# TYPE ${f} `, 'm'), `brak rodziny ${f}`);
       const series = text.split('\n').filter((l) => l && !l.startsWith('#')).map((l) => l.slice(0, l.lastIndexOf(' ')));
       assert.equal(new Set(series).size, series.length, 'powtórzona seria');
-      assert.match(text, new RegExp(`^ztm_build_info\\{feed_version="fv-test-1",operator="${SLUG}",publisher="${EXAMPLE_BRAND.name}"\\} 1$`, 'm'));
-      assert.match(text, new RegExp(`^ztm_release_info\\{operator="${SLUG}",release="${a.inst.releaseName}"\\} 1$`, 'm'));
-      assert.match(text, new RegExp(`^ztm_build_age_seconds\\{operator="${SLUG}"\\} 3600$`, 'm'));
-      assert.match(text, new RegExp(`^ztm_snapshot_age_seconds\\{operator="${SLUG}"\\} 5$`, 'm'));
-      assert.match(text, /^ztm_source_requests_total\{operator="zkm-ilawa",result="ok",source="epasazer"\} 41$/m);
-      assert.match(text, /^ztm_raw_archive_bytes\{operator="zkm-ilawa",source="stream"\} \d+$/m);
+      assert.match(text, new RegExp(`^gtfs_build_info\\{feed_version="fv-test-1",operator="${SLUG}",publisher="${EXAMPLE_BRAND.name}"\\} 1$`, 'm'));
+      assert.match(text, new RegExp(`^gtfs_release_info\\{operator="${SLUG}",release="${a.inst.releaseName}"\\} 1$`, 'm'));
+      assert.match(text, new RegExp(`^gtfs_build_age_seconds\\{operator="${SLUG}"\\} 3600$`, 'm'));
+      assert.match(text, new RegExp(`^gtfs_snapshot_age_seconds\\{operator="${SLUG}"\\} 5$`, 'm'));
+      assert.match(text, /^gtfs_source_requests_total\{operator="zkm-ilawa",result="ok",source="epasazer"\} 41$/m);
+      assert.match(text, /^gtfs_raw_archive_bytes\{operator="zkm-ilawa",source="stream"\} \d+$/m);
     });
 
     test('v1/vehicles zgodny z kanałami pole po polu (N13)', { skip: mode !== 'real' && 'widok z prawdziwego silnika RT' }, async () => {
@@ -231,11 +231,11 @@ for (const mode of MODES) {
   });
 }
 
-// Liczby kursów na wydaniu referencyjnym (ZTM_TEST_DATA): 3_4_0 → R 11, S 6, N 3.
-const REF = process.env.ZTM_TEST_DATA ? path.join(process.env.ZTM_TEST_DATA, 'wydania-14-200') : null;
-test('v1/variants na wydaniu referencyjnym: 3_4_0 = R 11, S 6, N 3', { skip: !(REF && fs.existsSync(path.join(REF, 'releases.json'))) && 'ustaw ZTM_TEST_DATA' }, async () => {
+// Liczby kursów na wydaniu referencyjnym (GTFS_TEST_DATA): 3_4_0 → R 11, S 6, N 3.
+const REF = process.env.GTFS_TEST_DATA ? path.join(process.env.GTFS_TEST_DATA, 'wydania-14-200') : null;
+test('v1/variants na wydaniu referencyjnym: 3_4_0 = R 11, S 6, N 3', { skip: !(REF && fs.existsSync(path.join(REF, 'releases.json'))) && 'ustaw GTFS_TEST_DATA' }, async () => {
   // Katalog wydań przewoźnika to dowiązanie do archiwum wydań z danych testowych (tylko odczyt).
-  const releasesRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'ztm-serwer-ref-'));
+  const releasesRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'gtfs-serwer-ref-'));
   fs.symlinkSync(REF, path.join(releasesRoot, SLUG));
   const s = await startFixtureServer({ mode: 'stub', instance: { releasesRoot } });
   try {

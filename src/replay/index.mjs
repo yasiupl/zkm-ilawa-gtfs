@@ -1,4 +1,4 @@
-// Odtwarzacz historii (SPEC 11.7, 15 krok 13): `ztm odtworz --operator <slug> --day RRRR-MM-DD
+// Odtwarzacz historii (SPEC 11.7, 15 krok 13): `odtworz --operator <slug> --day RRRR-MM-DD
 // --out <katalog> [--release <zip>] [--registers <katalog>] [--carrier-calendar <plik>|none]
 // [--no-close]`.
 //
@@ -256,7 +256,7 @@ export async function main(args, { cfg, log, out = (s) => process.stdout.write(s
     o = parseArgs(args);
   } catch (e) {
     if (e instanceof UsageError) {
-      process.stderr.write(`${e.message}\nUżycie: ztm odtworz --operator <slug> --day RRRR-MM-DD --out <katalog> [--release <zip>] [--registers <katalog>] [--carrier-calendar <plik>|none] [--no-close]\n`);
+      process.stderr.write(`${e.message}\nUżycie: odtworz --operator <slug> --day RRRR-MM-DD --out <katalog> [--release <zip>] [--registers <katalog>] [--carrier-calendar <plik>|none] [--no-close]\n`);
       return EXIT_USAGE;
     }
     throw e;

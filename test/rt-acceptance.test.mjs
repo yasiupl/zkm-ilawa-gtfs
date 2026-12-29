@@ -1,4 +1,4 @@
-// Test odbiorczy RT na archiwum 7–8.12.2026 (`ZTM_TEST_DATA`, tylko do odczytu): odtworzenie
+// Test odbiorczy RT na archiwum 7–8.12.2026 (`GTFS_TEST_DATA`, tylko do odczytu): odtworzenie
 // doby 8.12 z wydaniem obowiązującym i rejestrami z repozytorium. Kryteria: 100% trip_id z
 // TripUpdates w wydaniu, każdy TripUpdate ma odjazd/przyjazd na słupku, wiązanie na każdym
 // poziomie, wiersze archiwum i dziennik zgodne ze schematami, przybliżone wiązanie kursów
@@ -17,7 +17,7 @@ import { main, EXIT_EXISTS } from '../src/replay/index.mjs';
 
 forbidNetwork('test odbiorczy RT');
 
-const DATA = process.env.ZTM_TEST_DATA;
+const DATA = process.env.GTFS_TEST_DATA;
 const SLUG = 'zkm-ilawa';
 const D = '2026-12-08';
 const RAW = DATA ? path.join(DATA, 'surowe') : null;
@@ -25,7 +25,7 @@ const RELEASE = DATA ? path.join(DATA, 'wydania-14-200', 'releases', '2026-09-01
 const ready = Boolean(RAW && fs.existsSync(path.join(RAW, SLUG)) && fs.existsSync(RELEASE));
 
 function instance() {
-  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'ztm-rt-odb-'));
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'gtfs-rt-odb-'));
   const dirs = { raw: RAW, releases: path.join(root, 'wydania'), rt: path.join(root, 'rt'), out: path.join(root, 'wyniki') };
   for (const d of [dirs.releases, dirs.rt, dirs.out]) fs.mkdirSync(d, { recursive: true });
   fs.writeFileSync(path.join(root, 'instance.json'), JSON.stringify({
@@ -35,7 +35,7 @@ function instance() {
   return { root, cfg: loadInstance(path.join(root, 'instance.json')) };
 }
 
-test('odbiór RT: odtworzenie 8.12 — TripUpdates w wydaniu, wiązanie na trzech poziomach, schematy, kursy spoza rejestru', { skip: !ready && 'brak ZTM_TEST_DATA z archiwum 7–8.12 i wydaniem 2026-09-01-74ef2fe432', timeout: 600_000 }, async () => {
+test('odbiór RT: odtworzenie 8.12 — TripUpdates w wydaniu, wiązanie na trzech poziomach, schematy, kursy spoza rejestru', { skip: !ready && 'brak GTFS_TEST_DATA z archiwum 7–8.12 i wydaniem 2026-09-01-74ef2fe432', timeout: 600_000 }, async () => {
   const env = instance();
   const out = path.join(env.root, 'odtworzenie');
   const args = ['--operator', SLUG, '--day', D, '--out', out, '--release', RELEASE];

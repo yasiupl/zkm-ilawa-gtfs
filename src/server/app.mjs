@@ -582,7 +582,7 @@ export function createApp({ cfg, operators, log, clock, adminToken }) {
   async function admin(req, rest, targets) {
     const expected = adminToken();
     // Bez tokenu w środowisku operacje są wyłączone, a nie „bez hasła” (9.3, NF4).
-    if (!expected) return problem(403, 'Operacje administracyjne są wyłączone: instancja nie ma ustawionego ZTM_ADMIN_TOKEN.');
+    if (!expected) return problem(403, 'Operacje administracyjne są wyłączone: instancja nie ma ustawionego GTFS_ADMIN_TOKEN.');
     const m = /^Bearer\s+(\S+)\s*$/i.exec(String(req.headers.authorization ?? ''));
     if (!m || !sameToken(m[1], expected)) {
       return { ...problem(401, 'Wymagany nagłówek Authorization: Bearer <token>. Token nigdy w adresie.'), headers: { 'WWW-Authenticate': 'Bearer realm="admin"' } };

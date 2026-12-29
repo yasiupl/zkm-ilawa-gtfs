@@ -1,4 +1,4 @@
-// Test odbiorczy uzgadniacza na archiwum 7–8.12.2026 (`ZTM_TEST_DATA`, tylko do odczytu) i na
+// Test odbiorczy uzgadniacza na archiwum 7–8.12.2026 (`GTFS_TEST_DATA`, tylko do odczytu) i na
 // dziennikach obserwacji z odtworzenia tych dób (moduł RT). Bez danych — pominięty.
 // Bez sieci: wycinek OSM nie jest potrzebny, rejestry przewoźnika tylko czytamy.
 import { test } from 'node:test';
@@ -15,15 +15,15 @@ import { main } from '../src/reconcile/index.mjs';
 
 forbidNetwork('uzgadniacz (test odbiorczy)');
 
-const DATA = process.env.ZTM_TEST_DATA;
+const DATA = process.env.GTFS_TEST_DATA;
 const RAW = DATA ? path.join(DATA, 'surowe') : null;
 const SLUG = 'zkm-ilawa';
 const hasArchive = Boolean(RAW && fs.existsSync(path.join(RAW, SLUG)));
 const REG = path.join(REPO_ROOT, 'operators', SLUG, 'registers');
 
-/** Katalog dzienników z odtworzenia 7–8.12 (`ZTM_OBSERVATIONS_DIR` albo obok danych testowych). */
+/** Katalog dzienników z odtworzenia 7–8.12 (`GTFS_OBSERVATIONS_DIR` albo obok danych testowych). */
 function observationsDir() {
-  const candidates = [process.env.ZTM_OBSERVATIONS_DIR, DATA && path.join(DATA, '..', 'odtworzenie-7-8.12')].filter(Boolean);
+  const candidates = [process.env.GTFS_OBSERVATIONS_DIR, DATA && path.join(DATA, '..', 'odtworzenie-7-8.12')].filter(Boolean);
   for (const base of candidates) {
     const queue = [[base, 0]];
     while (queue.length) {
@@ -41,7 +41,7 @@ const OBS = hasArchive ? observationsDir() : null;
 const hashRegisters = () => Object.fromEntries(REGISTER_FILES.map((f) => [f, sha256(fs.readFileSync(path.join(REG, f)))]));
 
 function instance() {
-  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'ztm-uzg-odb-'));
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'gtfs-uzg-odb-'));
   const dirs = { raw: RAW, releases: path.join(root, 'wydania'), rt: path.join(root, 'rt'), out: path.join(root, 'wyniki') };
   for (const d of [dirs.releases, dirs.rt, dirs.out]) fs.mkdirSync(d, { recursive: true });
   fs.writeFileSync(path.join(root, 'instance.json'), JSON.stringify({
@@ -57,10 +57,10 @@ async function run(cfg, args) {
   return { code, text: lines.join('\n') };
 }
 
-test('archiwum 7–8.12: raport niezgodności wykrywa sprawy z Załącznika D', { skip: !hasArchive && 'brak ZTM_TEST_DATA z archiwum 7–8.12' }, async () => {
+test('archiwum 7–8.12: raport niezgodności wykrywa sprawy z Załącznika D', { skip: !hasArchive && 'brak GTFS_TEST_DATA z archiwum 7–8.12' }, async () => {
   const env = instance();
   const before = hashRegisters();
-  const empty = fs.mkdtempSync(path.join(os.tmpdir(), 'ztm-uzg-bez-dziennikow-'));
+  const empty = fs.mkdtempSync(path.join(os.tmpdir(), 'gtfs-uzg-bez-dziennikow-'));
   const { code, text } = await run(env.cfg, ['--operator', SLUG, '--from', '2026-12-07', '--to', '2026-12-08', '--observations', empty]);
   assert.equal(code, 0, text);
   assert.deepEqual(hashRegisters(), before, 'rejestry przewoźnika bez zmian');
@@ -98,7 +98,7 @@ test('dzienniki obserwacji 7–8.12 z odtworzenia: próg, sprzeczności, kursy s
   const outside = new Set(report.trips.outside_register.examples.map((e) => `${e.variant} ${e.planned_start}`));
   for (const k of ['3_2_0 17:09', '3_2_0 21:09', '1_1_1 21:05']) assert.ok(outside.has(k), `poza rejestrem: ${k}`);
   // Naniesienie na kopię rejestrów daje rejestry, które budowa przeczyta.
-  const copy = fs.mkdtempSync(path.join(os.tmpdir(), 'ztm-uzg-odb-rej-'));
+  const copy = fs.mkdtempSync(path.join(os.tmpdir(), 'gtfs-uzg-odb-rej-'));
   for (const f of REGISTER_FILES) fs.copyFileSync(path.join(REG, f), path.join(copy, f));
   const applied = await run(env.cfg, ['--apply', path.join(env.dirs.out, SLUG, 'reports/proposals.json'), '--registers', copy]);
   assert.equal(applied.code, 0, applied.text);

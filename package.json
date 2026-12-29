@@ -1,10 +1,10 @@
 {
-  "name": "ztm-gtfs",
+  "name": "zkm-ilawa-gtfs",
   "version": "1.0.0",
   "private": true,
   "type": "module",
   "description": "Rozkład i dane bieżące przewoźnika w standardach GTFS, GTFS Realtime, SIRI-Lite, NeTEx i TIDES — produkt bez marki.",
-  "bin": { "ztm": "bin/ztm.mjs" },
+  "bin": { "zkm": "bin/zkm.mjs" },
   "engines": { "node": ">=22" },
   "scripts": {
     "test": "node --test --test-concurrency=4 \"test/**/*.test.mjs\""

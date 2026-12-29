@@ -1,5 +1,5 @@
 // Konfiguracja: trzy pliki (instance.json, brand.json, operators/<slug>/operator.json)
-// i dwie zmienne środowiskowe (ZTM_CONFIG, ZTM_ADMIN_TOKEN) — nic więcej (SPEC 12).
+// i dwie zmienne środowiskowe (GTFS_CONFIG, GTFS_ADMIN_TOKEN) — nic więcej (SPEC 12).
 //
 // Każdy plik jest walidowany schematem przy starcie; błąd zatrzymuje proces z komunikatem
 // zamiast przechodzić na wartości domyślne.
@@ -81,8 +81,8 @@ export function loadBrand(file) {
  * Wczytuje instancję. Ścieżki względne liczone od katalogu `instance.json`.
  * @returns {{ file: string, instance: object, brand: object, operators: Map<string, object>, dirs: {raw: string, releases: string, rt: string, out: string}, operatorsDir: string }}
  */
-export function loadInstance(file = process.env.ZTM_CONFIG) {
-  if (!file) throw new ConfigError('Brak ZTM_CONFIG — ścieżki do instance.json');
+export function loadInstance(file = process.env.GTFS_CONFIG) {
+  if (!file) throw new ConfigError('Brak GTFS_CONFIG — ścieżki do instance.json');
   const abs = path.resolve(file);
   const base = path.dirname(abs);
   const instance = checked(readJsonFile(abs, 'Instancja'), 'instance.schema.json', 'Instancja', abs);
@@ -110,4 +110,4 @@ export function operatorDirs(cfg, slug) {
 }
 
 /** Token administracyjny ze środowiska; brak = operacje administracyjne wyłączone (NF4). */
-export const adminToken = () => process.env.ZTM_ADMIN_TOKEN || null;
+export const adminToken = () => process.env.GTFS_ADMIN_TOKEN || null;

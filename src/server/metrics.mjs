@@ -1,6 +1,6 @@
 // `metrics` — jeden cel zbierania na instancję (13.5).
 //
-// Źródła: rejestr procesu serwera (`ztm_errors_total`), rejestr silnika RT każdego
+// Źródła: rejestr procesu serwera (`gtfs_errors_total`), rejestr silnika RT każdego
 // przewoźnika, pliki stanu pobieraczy (`<raw>/<slug>/stan/pobieracz-*.json`) i zadania nocnego
 // (`<out>/<slug>/state/nightly.json`) oraz to, co serwer wie sam (wydanie, migawka, archiwum
 // surowe). Rodzinę, którą wystawia już silnik, bierzemy od silnika — serwer jej nie dubluje.
@@ -14,20 +14,20 @@ import { engineStats } from './views.mjs';
 export const METRICS_TYPE = 'text/plain; version=0.0.4; charset=utf-8';
 
 const HELP = {
-  ztm_build_info: 'Wydanie serwowane przez instancję (stała 1): feed_version i wydawca',
-  ztm_release_info: 'Bieżące wydanie GTFS (stała 1)',
-  ztm_gate_passed: 'Czy ostatnia budowa przeszła bramkę (1) czy została odrzucona (0)',
-  ztm_gate_findings: 'Błędy i ostrzeżenia bramki w ostatniej budowie',
-  ztm_build_age_seconds: 'Czas od końca ostatniej budowy, z dowolnym wynikiem',
-  ztm_snapshot_age_seconds: 'Czas od ostatniego udanego pobrania strumienia pojazdów',
-  ztm_raw_archive_bytes: 'Rozmiar archiwum surowego',
-  ztm_raw_archive_last_write_age_seconds: 'Czas od ostatniego zapisu do archiwum surowego',
-  ztm_vehicles: 'Pojazdy w kanałach: związane z kursem i bez wiązania',
-  ztm_binding_vehicles: 'Pojazdy według poziomu wiązania z kursem',
-  ztm_binding_conflicts_total: 'Dwa pojazdy na jednym wykonaniu kursu',
-  ztm_calendar_mismatch: 'Typ dnia przewoźnika inny niż w wydaniu dla doby bieżącej (1)',
-  ztm_delay_seconds: 'Odchyłka floty od rozkładu',
-  ztm_punctuality_ratio: 'Udział punktualnych przejazdów ostatniej zamkniętej doby',
+  gtfs_build_info: 'Wydanie serwowane przez instancję (stała 1): feed_version i wydawca',
+  gtfs_release_info: 'Bieżące wydanie GTFS (stała 1)',
+  gtfs_gate_passed: 'Czy ostatnia budowa przeszła bramkę (1) czy została odrzucona (0)',
+  gtfs_gate_findings: 'Błędy i ostrzeżenia bramki w ostatniej budowie',
+  gtfs_build_age_seconds: 'Czas od końca ostatniej budowy, z dowolnym wynikiem',
+  gtfs_snapshot_age_seconds: 'Czas od ostatniego udanego pobrania strumienia pojazdów',
+  gtfs_raw_archive_bytes: 'Rozmiar archiwum surowego',
+  gtfs_raw_archive_last_write_age_seconds: 'Czas od ostatniego zapisu do archiwum surowego',
+  gtfs_vehicles: 'Pojazdy w kanałach: związane z kursem i bez wiązania',
+  gtfs_binding_vehicles: 'Pojazdy według poziomu wiązania z kursem',
+  gtfs_binding_conflicts_total: 'Dwa pojazdy na jednym wykonaniu kursu',
+  gtfs_calendar_mismatch: 'Typ dnia przewoźnika inny niż w wydaniu dla doby bieżącej (1)',
+  gtfs_delay_seconds: 'Odchyłka floty od rozkładu',
+  gtfs_punctuality_ratio: 'Udział punktualnych przejazdów ostatniej zamkniętej doby',
 };
 
 const HISTORY_SCAN_TTL_MS = 60000;
@@ -68,7 +68,7 @@ function lastPunctuality(op, nowMs, log) {
   return value;
 }
 
-const SERVER_OWNED = new Set(['ztm_build_info', 'ztm_release_info', 'ztm_build_age_seconds']);
+const SERVER_OWNED = new Set(['gtfs_build_info', 'gtfs_release_info', 'gtfs_build_age_seconds']);
 
 export function renderMetrics({ cfg, operators, nowMs, log }) {
   const families = new Map();
@@ -113,38 +113,38 @@ export function renderMetrics({ cfg, operators, nowMs, log }) {
     // wydanie i budowa
     const nightly = op.nightly();
     const feedVersion = op.release?.feedVersion ?? nightly?.feed_version ?? null;
-    if (feedVersion) add('ztm_build_info', { ...L, feed_version: feedVersion, publisher: cfg.brand.name }, 1);
-    if (op.release) add('ztm_release_info', { ...L, release: op.release.name }, 1);
-    if (nightly && typeof nightly.gate_passed === 'boolean') add('ztm_gate_passed', L, nightly.gate_passed ? 1 : 0);
+    if (feedVersion) add('gtfs_build_info', { ...L, feed_version: feedVersion, publisher: cfg.brand.name }, 1);
+    if (op.release) add('gtfs_release_info', { ...L, release: op.release.name }, 1);
+    if (nightly && typeof nightly.gate_passed === 'boolean') add('gtfs_gate_passed', L, nightly.gate_passed ? 1 : 0);
     for (const [severity, n] of Object.entries(nightly?.findings ?? {})) {
-      if (Number.isFinite(n)) add('ztm_gate_findings', { ...L, severity }, n);
+      if (Number.isFinite(n)) add('gtfs_gate_findings', { ...L, severity }, n);
     }
-    add('ztm_build_age_seconds', L, age(nightly?.build_end_ms));
+    add('gtfs_build_age_seconds', L, age(nightly?.build_end_ms));
     // Informacje o wydaniu podaje serwer według tego, co faktycznie wydaje (budowa mogła odrzucić
     // paczkę albo wydanie czeka na wczytanie); pozostałe rodziny procesu budowy — z pliku stanu.
     addFamilies((nightly?.families ?? []).filter((f) => !SERVER_OWNED.has(f?.name)), L);
 
     // migawka i silnik RT
     const snapshotAge = op.snapshotAgeS(nowMs);
-    if (mine('ztm_snapshot_age_seconds')) add('ztm_snapshot_age_seconds', L, snapshotAge === null ? Infinity : snapshotAge);
+    if (mine('gtfs_snapshot_age_seconds')) add('gtfs_snapshot_age_seconds', L, snapshotAge === null ? Infinity : snapshotAge);
     if (stats) {
-      if (mine('ztm_vehicles') && stats.vehicles) {
-        for (const state of ['bound', 'unbound']) add('ztm_vehicles', { ...L, state }, stats.vehicles[state] ?? 0);
+      if (mine('gtfs_vehicles') && stats.vehicles) {
+        for (const state of ['bound', 'unbound']) add('gtfs_vehicles', { ...L, state }, stats.vehicles[state] ?? 0);
       }
-      if (mine('ztm_binding_vehicles') && stats.levels) {
-        for (const level of ['1', '2', '3', 'none']) add('ztm_binding_vehicles', { ...L, level }, stats.levels[level] ?? 0);
+      if (mine('gtfs_binding_vehicles') && stats.levels) {
+        for (const level of ['1', '2', '3', 'none']) add('gtfs_binding_vehicles', { ...L, level }, stats.levels[level] ?? 0);
       }
-      if (mine('ztm_binding_conflicts_total') && Number.isFinite(stats.conflicts_total)) add('ztm_binding_conflicts_total', L, stats.conflicts_total, 'counter');
-      if (mine('ztm_calendar_mismatch') && stats.calendar_mismatch !== undefined && stats.calendar_mismatch !== null) add('ztm_calendar_mismatch', L, Number(stats.calendar_mismatch));
-      if (mine('ztm_delay_seconds') && stats.delay) {
+      if (mine('gtfs_binding_conflicts_total') && Number.isFinite(stats.conflicts_total)) add('gtfs_binding_conflicts_total', L, stats.conflicts_total, 'counter');
+      if (mine('gtfs_calendar_mismatch') && stats.calendar_mismatch !== undefined && stats.calendar_mismatch !== null) add('gtfs_calendar_mismatch', L, Number(stats.calendar_mismatch));
+      if (mine('gtfs_delay_seconds') && stats.delay) {
         for (const stat of ['median', 'p90', 'min', 'max']) {
-          if (Number.isFinite(stats.delay[stat])) add('ztm_delay_seconds', { ...L, stat }, stats.delay[stat]);
+          if (Number.isFinite(stats.delay[stat])) add('gtfs_delay_seconds', { ...L, stat }, stats.delay[stat]);
         }
       }
     }
-    if (mine('ztm_punctuality_ratio')) {
+    if (mine('gtfs_punctuality_ratio')) {
       const ratio = lastPunctuality(op, nowMs, log);
-      if (ratio !== null) add('ztm_punctuality_ratio', L, ratio);
+      if (ratio !== null) add('gtfs_punctuality_ratio', L, ratio);
     }
 
     // archiwum surowe (A): `source` = magazyn — strumień albo dokumenty
@@ -152,11 +152,11 @@ export function renderMetrics({ cfg, operators, nowMs, log }) {
     for (const source of ['stream', 'documents']) {
       const s = raw[source];
       if (!s) continue;
-      add('ztm_raw_archive_bytes', { ...L, source }, s.bytes ?? 0);
-      add('ztm_raw_archive_last_write_age_seconds', { ...L, source }, age(s.lastWriteMs));
+      add('gtfs_raw_archive_bytes', { ...L, source }, s.bytes ?? 0);
+      add('gtfs_raw_archive_last_write_age_seconds', { ...L, source }, age(s.lastWriteMs));
     }
 
-    // pobieracze: rodziny z ich plików stanu (m.in. ztm_source_requests_total)
+    // pobieracze: rodziny z ich plików stanu (m.in. gtfs_source_requests_total)
     for (const st of op.fetcherStates()) addFamilies(st.value.families, L);
   }
 

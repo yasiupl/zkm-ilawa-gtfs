@@ -1,9 +1,9 @@
 // Dziennik procesu: jeden wiersz JSON na zdarzenie, na stderr. Bez adresów odwiedzających.
-// Każdy błąd przechwycony przez `error()` jest liczony w `ztm_errors_total` (NF5) —
+// Każdy błąd przechwycony przez `error()` jest liczony w `gtfs_errors_total` (NF5) —
 // wyjątek połknięty bez śladu zostawił w pierwszej implementacji pusty rejestr słupków.
 import { processRegistry } from './metrics.mjs';
 
-const errors = processRegistry.counter('ztm_errors_total', 'Przechwycone błędy przetwarzania');
+const errors = processRegistry.counter('gtfs_errors_total', 'Przechwycone błędy przetwarzania');
 
 export function createLogger(component, { sink = (line) => process.stderr.write(`${line}\n`), quiet = false } = {}) {
   const emit = (level, msg, data) => {

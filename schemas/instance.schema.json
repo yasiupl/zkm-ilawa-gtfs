@@ -10,7 +10,7 @@
     "$schema": { "type": "string" },
     "public_url": { "type": "string", "format": "uri", "pattern": "[^/]$" },
     "brand": { "type": "string", "description": "Ścieżka do brand.json." },
-    "operators_dir": { "type": "string", "description": "Katalog profili przewoźników; domyślnie operators/ w repozytorium ztm-gtfs." },
+    "operators_dir": { "type": "string", "description": "Katalog profili przewoźników; domyślnie operators/ w repozytorium programu." },
     "operators": { "type": "array", "items": { "type": "string", "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$" }, "minItems": 1, "uniqueItems": true },
     "default_operator": { "type": "string", "description": "Przewoźnik dla ścieżek bez prefiksu — warstwa zgodności, nie kontrakt." },
     "dirs": {

@@ -101,7 +101,7 @@ test('skasowanie katalogu wyników nie rusza wydań ani bazy progu regresji; pli
 
 /** Źródło w kształcie pierwszej implementacji: trzy wpisy, w tym powtórzona nazwa niezgodna z plikiem. */
 function legacySource() {
-  const from = S.tmpDir('ztm-legacy-');
+  const from = S.tmpDir('gtfs-legacy-');
   fs.mkdirSync(path.join(from, 'releases'));
   const z1 = zipOf('pierwsze');
   const z2old = zipOf('drugie — pierwsza treść');
@@ -152,8 +152,8 @@ test('przejęcie wydań: plik o tej nazwie z inną treścią w archiwum zatrzymu
   assert.equal(fs.readFileSync(path.join(to, 'releases', '2026-09-01-bbbbbbbbbb.zip'), 'utf8'), 'coś innego');
 });
 
-const DATA = process.env.ZTM_TEST_DATA;
-test('odbiór: przejęcie 6 plików i 7 wpisów z 14-200.pl — wpis 2026-09-01-62b38ce967 z adnotacją, bieżące 74ef2fe432', { skip: !DATA && 'brak ZTM_TEST_DATA' }, () => {
+const DATA = process.env.GTFS_TEST_DATA;
+test('odbiór: przejęcie 6 plików i 7 wpisów z 14-200.pl — wpis 2026-09-01-62b38ce967 z adnotacją, bieżące 74ef2fe432', { skip: !DATA && 'brak GTFS_TEST_DATA' }, () => {
   const from = path.join(DATA, 'wydania-14-200');
   const to = S.tmpDir();
   const r = importReleases({ from, to });

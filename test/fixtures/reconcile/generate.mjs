@@ -45,7 +45,7 @@ const STOPS = [
 ];
 
 function osmXml({ withBridge, base }) {
-  const out = ['<?xml version="1.0" encoding="UTF-8"?>', '<osm version="0.6" generator="ztm-gtfs fikstura">', `  <meta osm_base="${base}"/>`];
+  const out = ['<?xml version="1.0" encoding="UTF-8"?>', '<osm version="0.6" generator="zkm-ilawa-gtfs fikstura">', `  <meta osm_base="${base}"/>`];
   ROWS.forEach((lat, r) => COLS.forEach((lon, c) => out.push(`  <node id="${node(r, c)}" lat="${lat}" lon="${lon}"/>`)));
   ROWS.forEach((lat, r) => COLS.slice(0, -1).forEach((lon, c) => out.push(`  <node id="${mid(r, c)}" lat="${lat}" lon="${(lon + COLS[c + 1]) / 2}"/>`)));
   // Obiekty przystankowe: większość jako peron przy słupku i pozycja zatrzymania na jezdni.

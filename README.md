@@ -1,4 +1,4 @@
-# ztm-gtfs
+# zkm-ilawa-gtfs
 
 Otwarte dane komunikacji miejskiej składane z systemów przewoźnika — stron rozkładowych
 Rozkład7xp i systemu tablic przystankowych — i publikowane w standardzie **GTFS Schedule +
@@ -12,10 +12,10 @@ Specyfikacja: [`SPEC.md`](SPEC.md). Stan wdrożenia — w issue „Stan wdrożen
 ## Polecenia
 
 Jeden program, jeden obraz, kilka procesów (`SPEC.md` 13.1). Każde polecenie czyta
-konfigurację wyłącznie z `ZTM_CONFIG` (ścieżka do `instance.json`).
+konfigurację wyłącznie z `GTFS_CONFIG` (ścieżka do `instance.json`).
 
 ```sh
-ZTM_CONFIG=/ścieżka/instance.json node bin/ztm.mjs <polecenie> [opcje]
+GTFS_CONFIG=/ścieżka/instance.json node bin/zkm.mjs <polecenie> [opcje]
 ```
 
 | Polecenie | Co robi | Sieć |
@@ -41,8 +41,8 @@ Trzy pliki i dwie zmienne (`SPEC.md` 12), nic więcej:
 - `instance.json` — przewoźnicy, katalogi czterech klas danych, moduły, adres publiczny,
 - `brand.json` — wydawca: nazwa, licencja, teksty, wygląd portalu,
 - `operators/<slug>/operator.json` — profil przewoźnika ze źródłami i rejestrami,
-- `ZTM_CONFIG` — ścieżka do `instance.json`,
-- `ZTM_ADMIN_TOKEN` — token `POST /admin/reload` (bez niego `/admin/*` odpowiada 403).
+- `GTFS_CONFIG` — ścieżka do `instance.json`,
+- `GTFS_ADMIN_TOKEN` — token `POST /admin/reload` (bez niego `/admin/*` odpowiada 403).
 
 Schematy są w `schemas/`, przykład w `examples/przyklad/`. Błąd konfiguracji kończy proces
 kodem 78 z komunikatem; wartości domyślnych nie ma.
@@ -69,7 +69,7 @@ Testy odbiorcze na archiwum przewoźnika potrzebują kopii archiwum i katalogu d
 implementacji:
 
 ```sh
-ZTM_TEST_DATA=<dane testowe> ZTM_LEGACY_DIR=<14-200.pl>/automatyzacje/zkm npm test
+GTFS_TEST_DATA=<dane testowe> GTFS_LEGACY_DIR=<14-200.pl>/automatyzacje/zkm npm test
 ```
 
 Bez tych zmiennych są pomijane.
@@ -77,10 +77,10 @@ Bez tych zmiennych są pomijane.
 ## Obraz
 
 ```sh
-docker build -t ztm-gtfs:local .
-docker run --rm -e ZTM_CONFIG=/konfiguracja/instance.json \
+docker build -t zkm-ilawa-gtfs:local .
+docker run --rm -e GTFS_CONFIG=/konfiguracja/instance.json \
   -v /ścieżka/konfiguracja:/konfiguracja:ro -v /ścieżka/dane:/dane \
-  -p 8742:8742 ztm-gtfs:local serwer
+  -p 8742:8742 zkm-ilawa-gtfs:local serwer
 ```
 
 Uruchomienie na infrastrukturze: [`docs/uruchomienie.md`](docs/uruchomienie.md).

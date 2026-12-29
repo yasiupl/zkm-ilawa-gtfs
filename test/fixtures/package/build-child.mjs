@@ -36,7 +36,7 @@ const { runBuild } = await import('../../../src/build/index.mjs');
 const { createLogger } = await import('../../../src/lib/log.mjs');
 const { sha256 } = await import('../../../src/lib/hash.mjs');
 
-const dir = S.tmpDir('ztm-package-child-');
+const dir = S.tmpDir('gtfs-package-child-');
 const cfg = S.makeInstance(dir);
 S.seedPages(cfg);
 const registers = loadRegisters(cfg.operators.get(S.SLUG).registersDir);

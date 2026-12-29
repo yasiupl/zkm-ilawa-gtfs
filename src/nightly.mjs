@@ -1,7 +1,7 @@
 // Zadanie nocne (SPEC 13.1): pobranie Rozkładu7xp → budowa → bramka → wydanie → pliki pochodne
 // (NeTEx i GeoJSON w budowie; TIDES i punktualność zamkniętych dób; kalendarz przewoźnika).
 //
-// `ztm nocne [--operator <slug>] [--skip-fetch] [--day RRRR-MM-DD]`
+// `nocne [--operator <slug>] [--skip-fetch] [--day RRRR-MM-DD]`
 //
 // Sieć wolno otworzyć tylko w kroku pobrania; przed budową `forbidNetwork` odcina ją dla całego
 // procesu (budowa: żadnej sieci, 13.1). Dlatego najpierw pobierają wszyscy przewoźnicy, potem
@@ -55,7 +55,7 @@ async function optionalImport(spec) {
   }
 }
 
-/** Krok zadania: wynik do stanu; wyjątek liczony w `ztm_errors_total` (NF5). */
+/** Krok zadania: wynik do stanu; wyjątek liczony w `gtfs_errors_total` (NF5). */
 async function step(steps, name, log, fn) {
   const t0 = Date.now();
   try {
@@ -213,7 +213,7 @@ export async function runNightly({ cfg, slug, day = null, today = null, log, dep
       const state = readJson(file, null) ?? {};
       const { updated_ms: _u, families = [], ...rest } = state;
       // Rodziny z budowy + bieżący licznik błędów procesu (kroki po budowie też liczą błędy, NF5).
-      const own = families.filter((fam) => fam.name !== 'ztm_errors_total');
+      const own = families.filter((fam) => fam.name !== 'gtfs_errors_total');
       writeState(file, { ...rest, families: [...own, ...processRegistry.toFamilies()], nightly: { end_ms: now(), steps } });
     } catch (e) {
       log.error('nightly-state', e);
@@ -235,7 +235,7 @@ export async function fetchStep({ cfg, slug, log, deps = {} }) {
   return { status: 'ok', data: r && typeof r === 'object' ? r : null };
 }
 
-/** `ztm nocne` */
+/** `nocne` */
 export async function main(args, { cfg, log }) {
   let opts;
   try {

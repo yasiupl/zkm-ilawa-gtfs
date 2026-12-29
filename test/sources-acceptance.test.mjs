@@ -1,4 +1,4 @@
-// Odbiór ŹRÓDEŁ na archiwum pierwszej implementacji (ZTM_TEST_DATA, tylko odczyt): stare archiwum
+// Odbiór ŹRÓDEŁ na archiwum pierwszej implementacji (GTFS_TEST_DATA, tylko odczyt): stare archiwum
 // czyta się bez strat, parsery przechodzą przez wszystkie zapisane odpowiedzi, liczby
 // Załącznika C i znak `correction` odtwarzają się z danych, kalendarz przewoźnika ze strumienia.
 import { test } from 'node:test';
@@ -13,8 +13,8 @@ import { legacyErrorOf, parseDeparturesDate, parseMessages, parseStopPoints, par
 import { delaySignEvidence, measureStreamDay } from '../src/adapters/epasazer/measure.mjs';
 import { carrierCalendar, streamDayTypeObservations } from '../src/carrier-calendar.mjs';
 
-const DATA = process.env.ZTM_TEST_DATA;
-const skip = !DATA && 'brak ZTM_TEST_DATA';
+const DATA = process.env.GTFS_TEST_DATA;
+const skip = !DATA && 'brak GTFS_TEST_DATA';
 const profile = loadOperator('zkm-ilawa');
 const RAW = DATA ? path.join(DATA, 'surowe', profile.slug) : null;
 const DAY = '2026-12-08';

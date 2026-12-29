@@ -1,0 +1,112 @@
+{
+  "trips": [
+    {
+      "key": "Z1-R-1-01-0-0600",
+      "operator_trip_id": null,
+      "block_id": null,
+      "status": "aktywny",
+      "successor": null,
+      "replaced_on": null,
+      "source": "fikstura",
+      "confirmations": 0,
+      "checked_at": "2026-11-15",
+      "note": ""
+    },
+    {
+      "key": "Z1-R-1-01-0-0700",
+      "operator_trip_id": null,
+      "block_id": null,
+      "status": "aktywny",
+      "successor": null,
+      "replaced_on": null,
+      "source": "fikstura",
+      "confirmations": 0,
+      "checked_at": "2026-11-15",
+      "note": ""
+    },
+    {
+      "key": "Z1-R-1-01-0-0800",
+      "operator_trip_id": null,
+      "block_id": null,
+      "status": "aktywny",
+      "successor": null,
+      "replaced_on": null,
+      "source": "fikstura",
+      "confirmations": 0,
+      "checked_at": "2026-11-15",
+      "note": ""
+    },
+    {
+      "key": "Z1-R-1-01-0-0900",
+      "operator_trip_id": "104",
+      "block_id": null,
+      "status": "aktywny",
+      "successor": null,
+      "replaced_on": null,
+      "source": "fikstura",
+      "confirmations": 0,
+      "checked_at": "2026-11-15",
+      "note": ""
+    },
+    {
+      "key": "Z1-R-1-01-1-0630",
+      "operator_trip_id": null,
+      "block_id": null,
+      "status": "aktywny",
+      "successor": null,
+      "replaced_on": null,
+      "source": "fikstura",
+      "confirmations": 0,
+      "checked_at": "2026-11-15",
+      "note": ""
+    },
+    {
+      "key": "Z1-R-1-01-1-0730",
+      "operator_trip_id": null,
+      "block_id": null,
+      "status": "aktywny",
+      "successor": null,
+      "replaced_on": null,
+      "source": "fikstura",
+      "confirmations": 0,
+      "checked_at": "2026-11-15",
+      "note": ""
+    },
+    {
+      "key": "Z1-R-1-01-1-0830",
+      "operator_trip_id": null,
+      "block_id": "1A",
+      "status": "aktywny",
+      "successor": null,
+      "replaced_on": null,
+      "source": "fikstura",
+      "confirmations": 2,
+      "checked_at": "2026-11-15",
+      "note": ""
+    },
+    {
+      "key": "Z1-R-2-01-0-0615",
+      "operator_trip_id": null,
+      "block_id": null,
+      "status": "aktywny",
+      "successor": null,
+      "replaced_on": null,
+      "source": "fikstura",
+      "confirmations": 0,
+      "checked_at": "2026-11-15",
+      "note": ""
+    },
+    {
+      "key": "Z1-S-1-01-0-0800",
+      "operator_trip_id": null,
+      "block_id": null,
+      "status": "aktywny",
+      "successor": null,
+      "replaced_on": null,
+      "source": "fikstura",
+      "confirmations": 0,
+      "checked_at": "2026-11-15",
+      "note": ""
+    }
+  ]
+}

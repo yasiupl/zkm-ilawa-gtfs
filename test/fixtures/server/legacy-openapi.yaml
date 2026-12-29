@@ -1,0 +1,1143 @@
+# Kopia dotychczasowego openapi.yaml (14-200.pl, main @ 3ed08be, PR #51 — ta sama lista 43 ścieżek co main @ e933674,
+# poprawiona tylko składnia opisu w wierszu 237). Lista wejściowa warstwy zgodności (SPEC 9.4) dla test/server-compat.test.mjs.
+# Plik testowy: nazwy dotychczasowej produkcji zostają tu bez zmian (biała marka dotyczy src/).
+openapi: 3.1.0
+info:
+  title: ZKM Iława — rozkład i dane na żywo
+  version: "1.0.0"
+  summary: Rozkład jazdy i ruch autobusów ZKM Iława w jednym miejscu.
+  description: |
+    Serwis 14-200.pl zbierający dane o komunikacji miejskiej w Iławie.
+
+    * **Rozkład** pochodzi z publicznych stron rozkładowych ZKM i jest przebudowywany raz na dobę.
+    * **Ruch na żywo** (pozycje, opóźnienia) pochodzi z systemu tablic przystankowych i jest
+      odświeżany co kilka sekund.
+    * Kursy w obu warstwach mają te same identyfikatory, więc dane bieżące da się zestawić
+      z rozkładem bez zgadywania.
+
+    Trzy rodziny adresów:
+
+    | Rodzina | Dla kogo |
+    | --- | --- |
+    | `/v1/…` | nasze strony i aplikacje — krótkie odpowiedzi, stałe nazwy pól |
+    | `/gtfs-rt/…`, `/gtfs/…` | silniki tras i inne systemy czytające standardy GTFS |
+    | `/ilsip/pass/…` | tablice przystankowe — kształt zgodny z interfejsem, którego już używają |
+
+    Wszystkie odpowiedzi mają nagłówek `Access-Control-Allow-Origin: *`.
+    Dane są nieoficjalne: pochodzą ze źródeł publicznych, nie od przewoźnika.
+  license:
+    name: CC BY 4.0
+    url: https://creativecommons.org/licenses/by/4.0/
+  contact:
+    name: 14-200.pl
+    url: https://14-200.pl/komunikacja/
+
+servers:
+  # Publicznie każdy przewoźnik ma własny prefiks, żeby pod jednym adresem dało się
+  # wystawić kolejne sieci bez zmiany ścieżek.
+  - url: https://dane.14-200.pl/zkm-ilawa
+    description: ZKM Iława (publicznie)
+  - url: http://localhost:8742
+    description: uruchomienie lokalne
+  - url: http://localhost:8742
+    description: podgląd
+
+tags:
+  - name: Na żywo
+    description: Pojazdy, odjazdy i stan serwisu.
+  - name: Rozkład
+    description: Linie, przystanki i kursy.
+  - name: Rejestry
+    description: |
+      To, czego GTFS nie wyraża: warianty tras z wariantem podstawowym oraz powiązanie
+      naszego klucza kursu z numerem kursu przewoźnika i brygadą. Rejestry są plikami
+      wejściowymi budowy, więc ich zmiany widać w historii repozytorium.
+  - name: GTFS
+    description: Standardowe pliki i kanały czasu rzeczywistego.
+  - name: Standardy europejskie
+    description: |
+      SIRI-Lite (CEN/TS 15531) dla informacji bieżącej i NeTEx (CEN/TS 16614) dla danych
+      statycznych — formaty, których oczekuje krajowy punkt dostępowy z rozporządzenia
+      delegowanego 2017/1926. Oba są **modułami**: powstają z rdzenia (GTFS + GTFS-RT),
+      nie trzymają własnego stanu i nie są źródłem prawdy. Wyłączenie modułu
+      (`ZKM_SIRI=0`, `ZKM_NETEX=0`) nic w rdzeniu nie zmienia.
+  - name: Zgodność z tablicami
+    description: |
+      Te same ścieżki i nazwy pól co w systemie obsługującym tablice przystankowe w mieście.
+      Urządzenie przestawione na ten adres nie wymaga zmian po swojej stronie.
+      Identyfikator słupka działa w obu zapisach: `00501` i `005-01`.
+  - name: Archiwum
+    description: |
+      Historia punktualności: surowe obserwacje, dobowe zestawienia i dane operacyjne
+      w formacie **TIDES** (Transit ITS Data Exchange Specification, MobilityData) —
+      otwartym standardzie na archiwalne dane z systemów pokładowych. Identyfikatory
+      kursów i przystanków są te same co w naszym GTFS.
+  - name: Ruch w mieście
+    description: |
+      Dane, których nie ma w żadnym rozkładzie, bo biorą się z faktycznych przejazdów:
+      ile naprawdę trwa przejazd odcinkiem o danej godzinie i czy autobusy zaczęły
+      jeździć inaczej niż dotąd. Materiałem są ślady GPS z pojazdów, uśrednione
+      z wielu dni i dorównane do ulic OpenStreetMap.
+  - name: Monitoring
+    description: |
+      Metryki bieżące dla Prometheusa. Gotowy stos z Grafaną leży w `infra/zkm-metryki/`.
+  - name: Obsługa
+    description: Odświeżanie danych na żądanie.
+
+paths:
+  /v1/vehicles:
+    get:
+      tags: [Na żywo]
+      summary: Autobusy, które teraz jadą
+      description: Pojazdy z aktualną pozycją GPS, powiązane z kursem rozkładowym tam, gdzie to możliwe.
+      parameters:
+        - name: all
+          in: query
+          description: "`1` dołącza pojazdy poza rozkładem (zjazdy do zajezdni)."
+          schema: { type: string, enum: ["1"] }
+      responses:
+        "200":
+          description: Lista pojazdów.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  updated: { type: ["integer", "null"], description: Czas odczytu (sekundy uniksowe). }
+                  count: { type: integer }
+                  vehicles:
+                    type: array
+                    items: { $ref: "#/components/schemas/Pojazd" }
+              example:
+                updated: 1796666781
+                count: 1
+                vehicles:
+                  - id: "15"
+                    line: "2"
+                    headsign: Lipowy Dwór (ogrody)
+                    lat: 53.61004
+                    lon: 19.57003
+                    delay: -89
+                    trip_id: T0122
+                    trip_source: schedule
+                    next_stop: { id: "04301", name: Dąbrowskiego 03 }
+                    start: "19:02:00"
+                    end: "19:24:00"
+                    in_service: true
+                    updated: 1796666781
+
+  /v1/lines:
+    get:
+      tags: [Rozkład]
+      deprecated: true
+      summary: Linie z kierunkami krańcowymi
+      responses:
+        "200":
+          description: Lista linii.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  lines:
+                    type: array
+                    items: { $ref: "#/components/schemas/Linia" }
+
+  /siri/stop-monitoring:
+    get:
+      tags: [Standardy europejskie]
+      summary: SIRI-Lite — monitorowanie przystanku
+      description: >
+        Profil SIRI-Lite (CEN/TS 15531): zapytanie HTTP GET, odpowiedź JSON. Odjazdy
+        z rozkładu, z czasem rzeczywistym tam, gdzie jest powiązany pojazd. Moduł nie
+        trzyma własnego stanu — liczy wszystko z rdzenia, więc jego wyłączenie
+        (`ZKM_SIRI=0`) nic w GTFS ani GTFS-RT nie zmienia.
+      parameters:
+        - name: MonitoringRef
+          in: query
+          required: true
+          schema: { type: string, example: "005-01" }
+          description: Identyfikator słupka; działa w obu zapisach (`005-01` i `00501`).
+        - name: MaximumStopVisits
+          in: query
+          required: false
+          schema: { type: integer, default: 10, maximum: 50 }
+      responses:
+        "200":
+          description: Ramka `Siri.ServiceDelivery.StopMonitoringDelivery`.
+          content:
+            application/json:
+              schema: { type: object }
+        "400": { description: Brak MonitoringRef. }
+        "404": { description: Moduł wyłączony. }
+
+  /siri/vehicle-monitoring:
+    get:
+      tags: [Standardy europejskie]
+      summary: SIRI-Lite — monitorowanie pojazdów
+      description: >
+        Pojazdy w ruchu z pozycją, odchyłką i powiązanym kursem. W rozszerzeniu
+        `Extensions.BindingLevel` podajemy, na którym poziomie powiązaliśmy kurs:
+        1 numer zadania, 2 klucz kursu, 3 dopasowanie przybliżone.
+      parameters:
+        - name: LineRef
+          in: query
+          required: false
+          schema: { type: string }
+          description: Zawęża do jednej linii.
+      responses:
+        "200":
+          description: Ramka `Siri.ServiceDelivery.VehicleMonitoringDelivery`.
+          content:
+            application/json:
+              schema: { type: object }
+        "404": { description: Moduł wyłączony. }
+
+  /netex.xml:
+    get:
+      tags: [Standardy europejskie]
+      summary: NeTEx — dane statyczne
+      description: >
+        Profil minimalny NeTEx (CEN/TS 16614): przewoźnik, przystanki, linie, wzorce
+        tras i kursy z czasami. Składany z opublikowanej paczki GTFS, bez własnego stanu.
+        Identyfikatory w schemacie codespace — `zkm-ilawa:ServiceJourney:Z1-R-3-03-1-2215`
+        to ten sam kurs co `trip_id` w GTFS. Tego formatu oczekuje krajowy punkt dostępowy
+        z rozporządzenia 2017/1926.
+      responses:
+        "200":
+          description: Dokument `PublicationDelivery`.
+          content:
+            application/xml:
+              schema: { type: string }
+        "404": { description: Moduł wyłączony. }
+        "503": { description: Rozkład nie jest wczytany — nie ma z czego złożyć. }
+
+  /gtfs/releases.json:
+    get:
+      tags: [Archiwum]
+      summary: Archiwum wydań GTFS
+      description: >
+        Co i kiedy faktycznie opublikowaliśmy. Nazwa wydania to data ważności rozkładu
+        plus skrót wejść — ta sama, którą niesie `feed_version` w paczce. Archiwum
+        surowych odpowiedzi pozwala przeliczyć historię dzisiejszym algorytmem;
+        to archiwum mówi, co w danym dniu pobierał odbiorca. Nic nie jest tu usuwane.
+      responses:
+        "200":
+          description: Indeks wydań.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  aktualne: { type: string, nullable: true }
+                  wydan: { type: integer }
+                  wydania: { type: array, items: { type: object } }
+
+  /gtfs/releases/{wersja}.zip:
+    get:
+      tags: [Archiwum]
+      summary: Pojedyncze wydanie GTFS
+      description: "Paczka niezmienna: raz opublikowana, nigdy się nie zmienia."
+      parameters:
+        - name: wersja
+          in: path
+          required: true
+          schema: { type: string }
+          description: Nazwa wydania, np. `2026-09-01-300551bc3a`.
+      responses:
+        "200":
+          description: Archiwum ZIP tego wydania.
+          content:
+            application/zip:
+              schema: { type: string, format: binary }
+        "404": { description: Nie ma takiego wydania. }
+
+  /gtfs-rt/archive:
+    get:
+      tags: [Archiwum]
+      summary: Dni dostępne w archiwum czasu rzeczywistego
+      responses:
+        "200":
+          description: Stan archiwum i lista dni.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  dni: { type: array, items: { type: string } }
+                  bajtow: { type: integer }
+
+  /gtfs-rt/archive/{dzien}.jsonl.gz:
+    get:
+      tags: [Archiwum]
+      summary: Dobowy zapis kanału czasu rzeczywistego
+      description: >
+        Znormalizowane migawki ruchu, jedna na odczyt: pozycja, odchyłka, powiązany kurs
+        i poziom wiązania. Z tego da się odtworzyć dzień bez dotykania źródła.
+      parameters:
+        - name: dzien
+          in: path
+          required: true
+          schema: { type: string, example: "2026-12-08" }
+      responses:
+        "200":
+          description: Spakowany strumień JSON Lines.
+          content:
+            application/gzip:
+              schema: { type: string, format: binary }
+        "404": { description: Nie mamy tego dnia w archiwum. }
+
+  /v1/warianty:
+    get:
+      tags: [Rejestry]
+      summary: Rejestr linii i wariantów tras
+      description: >
+        Wariant to uporządkowany ciąg słupków z kierunkiem. GTFS nie zna pojęcia wariantu
+        ani wariantu podstawowego, a katalog linii tego potrzebuje: bez tej informacji
+        linię reprezentuje pierwszy kurs, który wpadnie w okno czasowe. Flaga `podstawowy`
+        jest nasza — przewoźnik jej nie publikuje — i wynika z liczby kursów w kierunku.
+      parameters:
+        - name: linia
+          in: query
+          required: false
+          schema: { type: string }
+          description: Zawęża odpowiedź do jednej linii.
+      responses:
+        "200":
+          description: Linie i warianty z rejestru.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  zrodlo: { type: object, nullable: true }
+                  linie: { type: array, items: { type: object } }
+                  warianty: { type: array, items: { type: object } }
+
+  /v1/kursy:
+    get:
+      tags: [Rejestry]
+      summary: Rejestr kursów — klucz, numer przewoźnika, brygada
+      description: >
+        Migawka przypisania nasz klucz kursu ↔ numer kursu ZKM ↔ brygada. Numery pochodzą
+        z próbki, jaką oddaje `departures/date` w systemie tablic, więc rejestr rośnie
+        z każdym zasiewem. Wpisy ze statusem `zastapiony` zostają, żeby dało się odczytać
+        dane historyczne.
+      parameters:
+        - name: linia
+          in: query
+          required: false
+          schema: { type: string }
+        - name: numer
+          in: query
+          required: false
+          schema: { type: string }
+          description: Numer kursu przewoźnika; zwraca wpis aktywny.
+        - name: klucz
+          in: query
+          required: false
+          schema: { type: string }
+          description: Nasz klucz kursu, np. `Z1-R-3-03-1-2215`.
+      responses:
+        "200":
+          description: Wpisy rejestru kursów.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  zrodlo: { type: object, nullable: true }
+                  podsumowanie: { type: object }
+                  kursy: { type: array, items: { type: object } }
+
+  /v1/stops:
+    get:
+      tags: [Rozkład]
+      deprecated: true
+      summary: Przystanki ze współrzędnymi
+      responses:
+        "200":
+          description: Lista słupków.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  stops:
+                    type: array
+                    items: { $ref: "#/components/schemas/Przystanek" }
+
+  /v1/stops/{id}/departures:
+    get:
+      tags: [Na żywo]
+      summary: Najbliższe odjazdy z przystanku
+      description: |
+        Godzina rozkładowa zawsze, przewidywana wtedy, gdy pojazd jest już przypisany do kursu.
+        Odjazdy, które już odjechały, nie są zwracane.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: Identyfikator słupka, np. `00501`.
+          schema: { type: string }
+        - name: limit
+          in: query
+          schema: { type: integer, default: 10, maximum: 50 }
+      responses:
+        "200":
+          description: Odjazdy z przystanku.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  stop: { $ref: "#/components/schemas/Przystanek" }
+                  age_seconds: { type: integer, description: Wiek danych w pamięci podręcznej. }
+                  departures:
+                    type: array
+                    items: { $ref: "#/components/schemas/Odjazd" }
+        "404": { $ref: "#/components/responses/NieZnaleziono" }
+
+  /v1/trips/{tripId}:
+    get:
+      tags: [Rozkład]
+      summary: Przebieg kursu z godzinami
+      parameters:
+        - name: tripId
+          in: path
+          required: true
+          description: Identyfikator kursu z rozkładu, np. `T0122`.
+          schema: { type: string }
+      responses:
+        "200":
+          description: Kurs i jego przystanki.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Kurs" }
+        "404": { $ref: "#/components/responses/NieZnaleziono" }
+
+  /v1/summary:
+    get:
+      tags: [Na żywo]
+      summary: Krótki stan serwisu
+      description: Świeżość danych, rozmiar rozkładu i ile pojazdów udało się powiązać z kursami.
+      responses:
+        "200":
+          description: Podsumowanie.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Podsumowanie" }
+
+  /status:
+    get:
+      tags: [Na żywo]
+      summary: Pełny stan serwisu
+      description: "To samo co `/v1/summary`, rozszerzone o liczniki odpytywania źródeł. Alias: `/health`."
+      responses:
+        "200":
+          description: Stan.
+          content:
+            application/json:
+              schema: { type: object, additionalProperties: true }
+
+  /v1/traffic:
+    get:
+      tags: [Ruch w mieście]
+      summary: Czasy przejazdu odcinkami i korki
+      description: |
+        Dla każdego odcinka „słupek → słupek": ile trwa przejazd przy pustej ulicy
+        (15. centyl wszystkich pomiarów) i ile trwa o danej godzinie. `congestion` to
+        iloraz tych dwóch liczb — `1.0` to jazda bez przeszkód, `1.5` to półtora raza dłużej.
+      parameters:
+        - name: segment
+          in: query
+          description: "Jeden odcinek w zapisie `005-01>084-01`."
+          schema: { type: string }
+      responses:
+        "200":
+          description: Pomiary z okna dni.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  updated: { type: ["string", "null"], format: date-time }
+                  window_days: { type: ["integer", "null"] }
+                  city_congestion:
+                    type: ["number", "null"]
+                    description: Średni wskaźnik z całej sieci — jedna liczba o tym, jak stoi miasto.
+                  segments:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        segment: { type: string }
+                        from: { type: ["object", "null"] }
+                        to: { type: ["object", "null"] }
+                        free_flow_seconds: { type: integer }
+                        samples: { type: integer }
+                        by_hour:
+                          type: array
+                          items:
+                            type: object
+                            properties:
+                              hour: { type: integer }
+                              median_seconds: { type: integer }
+                              congestion: { type: number }
+                              samples: { type: integer }
+
+  /v1/route-changes:
+    get:
+      tags: [Ruch w mieście]
+      summary: Wykryte zmiany tras
+      description: |
+        Odcinki, na których przejazdy przestały pokrywać się z dotychczasowym przebiegiem —
+        objazd, zmiana organizacji ruchu albo nowy wariant trasy. `shift_meters` mówi,
+        o ile średnio przesunęła się trasa.
+      responses:
+        "200":
+          description: Historia zmian.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  count: { type: integer }
+                  changes:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        segment: { type: string }
+                        detected: { type: string, format: date }
+                        since: { type: string, format: date }
+                        shift_meters: { type: ["integer", "null"] }
+                        samples: { type: integer }
+
+  /v1/history/days:
+    get:
+      tags: [Archiwum]
+      summary: Dni, z których mamy dane
+      description: "Lista dat oraz stan archiwum: ile obserwacji zapisano i jak długo trzymamy pliki surowe."
+      responses:
+        "200":
+          description: Zakres archiwum.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  days:
+                    type: array
+                    items: { type: string, format: date }
+                  from: { type: ["string", "null"], format: date }
+                  to: { type: ["string", "null"], format: date }
+                  zapisanychObserwacji: { type: integer }
+                  dniSurowych: { type: integer, description: Po tylu dniach kasujemy pliki surowe; zestawienia zostają. }
+
+  /v1/history/summary:
+    get:
+      tags: [Archiwum]
+      summary: Punktualność w zakresie dat
+      description: |
+        Zestawienie wielu dni: mediana odchyłki i udział kursów punktualnych, w rozbiciu na linie.
+        Punktualny znaczy: od minuty przed czasem do pięciu minut po czasie.
+      parameters:
+        - name: from
+          in: query
+          schema: { type: string, format: date }
+        - name: to
+          in: query
+          schema: { type: string, format: date }
+        - name: line
+          in: query
+          description: Zawężenie do jednej linii.
+          schema: { type: string }
+      responses:
+        "200":
+          description: Zestawienie zakresu.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PodsumowanieHistorii" }
+
+  /v1/history/days/{day}:
+    get:
+      tags: [Archiwum]
+      summary: Zestawienie jednego dnia
+      description: Statystyki odchyłek dla całego dnia, w rozbiciu na linie, godziny i przystanki.
+      parameters: [{ $ref: "#/components/parameters/Dzien" }]
+      responses:
+        "200":
+          description: Statystyki dnia.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ZestawienieDnia" }
+        "404": { $ref: "#/components/responses/NieZnaleziono" }
+
+  /v1/history/days/{day}/observations:
+    get:
+      tags: [Archiwum]
+      summary: Surowe obserwacje z dnia
+      description: "Pojedyncze odczyty odchyłki: czas, pojazd, kurs, przystanek, pozycja."
+      parameters:
+        - { $ref: "#/components/parameters/Dzien" }
+        - name: line
+          in: query
+          schema: { type: string }
+        - name: trip
+          in: query
+          schema: { type: string }
+        - name: stop
+          in: query
+          schema: { type: string }
+        - name: limit
+          in: query
+          schema: { type: integer, default: 5000, maximum: 50000 }
+      responses:
+        "200":
+          description: Obserwacje.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  day: { type: string, format: date }
+                  observations:
+                    type: array
+                    items: { $ref: "#/components/schemas/Obserwacja" }
+
+  /v1/history/days/{day}/tides.zip:
+    get:
+      tags: [Archiwum]
+      summary: Dane operacyjne dnia w formacie TIDES
+      description: |
+        Paczka zgodna z Frictionless Data Package: `vehicle_locations.csv`,
+        `trips_performed.csv`, `vehicles.csv` i `datapackage.json` z opisem pól.
+        Tabel pasażerskich i biletowych nie wypełniamy — nie mamy takich danych.
+      parameters: [{ $ref: "#/components/parameters/Dzien" }]
+      responses:
+        "200":
+          description: Archiwum ZIP z tabelami TIDES.
+          content:
+            application/zip:
+              schema: { type: string, format: binary }
+        "404": { $ref: "#/components/responses/NieZnaleziono" }
+
+  /v1/history/days/{day}/tides/{table}:
+    get:
+      tags: [Archiwum]
+      summary: Pojedyncza tabela TIDES
+      parameters:
+        - { $ref: "#/components/parameters/Dzien" }
+        - name: table
+          in: path
+          required: true
+          schema:
+            type: string
+            enum: [vehicle_locations.csv, trips_performed.csv, vehicles.csv, datapackage.json]
+      responses:
+        "200":
+          description: Tabela w CSV albo opis paczki w JSON.
+          content:
+            text/csv:
+              schema: { type: string }
+        "404": { $ref: "#/components/responses/NieZnaleziono" }
+
+  /metrics:
+    get:
+      tags: [Monitoring]
+      summary: Metryki w formacie Prometheusa
+      description: |
+        Stan bieżący usługi: pojazdy w ruchu, odchyłki od rozkładu (mediana, p90, na linię),
+        punktualność, wiek danych, liczniki zapytań do źródła, jakość danych i stan archiwum.
+        Wszystkie nazwy zaczynają się od `zkm_`.
+      responses:
+        "200":
+          description: Zrzut metryk.
+          content:
+            text/plain:
+              schema: { type: string }
+              example: |
+                # HELP zkm_punktualnosc_procent Udział pojazdów w oknie od minuty przed do pięciu minut po czasie.
+                # TYPE zkm_punktualnosc_procent gauge
+                zkm_punktualnosc_procent 100
+
+  /gtfs-rt/vehicle-positions.pb:
+    get:
+      tags: [GTFS]
+      summary: Pozycje pojazdów (GTFS-RT)
+      description: |
+        Kanał `FeedMessage` w formacie protobuf. Końcówka `.json` zwraca tę samą treść
+        czytelnie, do podglądu. `trip_id` i `stop_id` pochodzą z naszego feedu statycznego.
+      responses:
+        "200":
+          description: Kanał GTFS-RT.
+          content:
+            application/x-protobuf:
+              schema: { type: string, format: binary }
+
+  /gtfs-rt/trip-updates.pb:
+    get:
+      tags: [GTFS]
+      summary: Opóźnienia kursów (GTFS-RT)
+      description: |
+        Odchyłka od rozkładu w sekundach (minus = przed czasem) oraz czasy rzeczywiste
+        na przystankach, o ile system tablic je podaje.
+      responses:
+        "200":
+          description: Kanał GTFS-RT.
+          content:
+            application/x-protobuf:
+              schema: { type: string, format: binary }
+
+  /gtfs-rt/alerts.pb:
+    get:
+      tags: [GTFS]
+      summary: Komunikaty przewoźnika (GTFS-RT)
+      responses:
+        "200":
+          description: Kanał GTFS-RT.
+          content:
+            application/x-protobuf:
+              schema: { type: string, format: binary }
+
+  /gtfs/static.zip:
+    get:
+      tags: [GTFS]
+      summary: Rozkład jako archiwum GTFS
+      description: Ten sam plik, który leży w repozytorium jako `dane/gtfs-ilawa.zip`.
+      responses:
+        "200":
+          description: Archiwum GTFS.
+          content:
+            application/zip:
+              schema: { type: string, format: binary }
+
+  /gtfs/{plik}:
+    get:
+      tags: [GTFS]
+      summary: Pojedynczy plik rozkładu
+      parameters:
+        - name: plik
+          in: path
+          required: true
+          schema:
+            type: string
+            enum: [stops.txt, routes.txt, trips.txt, stop_times.txt, calendar.txt, calendar_dates.txt, agency.txt, feed_info.txt, shapes.txt]
+      responses:
+        "200":
+          description: Plik CSV zgodny z GTFS.
+          content:
+            text/csv:
+              schema: { type: string }
+        "404": { $ref: "#/components/responses/NieZnaleziono" }
+
+  /gtfs/compare.json:
+    get:
+      tags: [GTFS]
+      summary: Zgodność rozkładu z tym, co pokazują tablice
+      description: |
+        Ile zebranych odjazdów ma odpowiednik w opublikowanym rozkładzie i czego w nim brakuje.
+        Służy do wykrycia, że rozkład przestał nadążać za rzeczywistością.
+      responses:
+        "200":
+          description: Zestawienie.
+          content:
+            application/json:
+              schema: { type: object, additionalProperties: true }
+
+  /stops.geojson:
+    get:
+      tags: [Rozkład]
+      summary: Przystanki jako GeoJSON
+      description: "Do map i widżetów. Warianty: `/stops.json`, `/stops.csv`."
+      responses:
+        "200":
+          description: Kolekcja punktów.
+          content:
+            application/geo+json:
+              schema: { type: object, additionalProperties: true }
+
+  /routes.geojson:
+    get:
+      tags: [Rozkład]
+      summary: Trasy linii jako GeoJSON
+      description: |
+        Domyślnie jeden obiekt na linię (`MultiLineString` — tyle odcinków, ile wariantów trasy).
+        `?per=variant` daje osobny `LineString` dla każdego wariantu; `/shapes.geojson`
+        to skrót na to samo. Alias całości: `/trasy.geojson`.
+
+        Przebieg bierzemy z `shapes.txt` rozkładu, a gdy rozkład go nie ma — odtwarzamy go
+        z kolejności przystanków i biblioteki odcinków wyznaczonych po drogach OpenStreetMap.
+        Pole `geometry_source` mówi, skąd pochodzi geometria (`gtfs`, `odcinki`,
+        `odcinki+proste`), a `straight_segments` ile odcinków poszło w linii prostej.
+      parameters:
+        - name: line
+          in: query
+          description: Zawężenie do jednej linii.
+          schema: { type: string }
+        - name: per
+          in: query
+          description: Podział obiektów.
+          schema: { type: string, enum: [line, variant], default: line }
+      responses:
+        "200":
+          description: Kolekcja tras.
+          content:
+            application/geo+json:
+              schema: { type: object, additionalProperties: true }
+
+  /shapes.geojson:
+    get:
+      tags: [Rozkład]
+      summary: Warianty tras jako GeoJSON (skrót)
+      description: "To samo co `/routes.geojson?per=variant`."
+      responses:
+        "200":
+          description: Kolekcja wariantów.
+          content:
+            application/geo+json:
+              schema: { type: object, additionalProperties: true }
+
+  /ilsip/pass/moving_vehicles/{przewoznik}:
+    get:
+      tags: [Zgodność z tablicami]
+      summary: Pojazdy w ruchu
+      parameters: [{ $ref: "#/components/parameters/Przewoznik" }]
+      responses:
+        "200":
+          description: Lista pojazdów w kształcie zgodnym z tablicami.
+          content:
+            application/json:
+              schema: { type: array, items: { type: object, additionalProperties: true } }
+
+  /ilsip/pass/stop_points/{przewoznik}:
+    get:
+      tags: [Zgodność z tablicami]
+      summary: Przystanki
+      parameters: [{ $ref: "#/components/parameters/Przewoznik" }]
+      responses:
+        "200":
+          description: Lista przystanków.
+          content:
+            application/json:
+              schema: { type: array, items: { type: object, additionalProperties: true } }
+
+  /ilsip/pass/lines/{przewoznik}:
+    get:
+      tags: [Zgodność z tablicami]
+      summary: Linie
+      parameters: [{ $ref: "#/components/parameters/Przewoznik" }]
+      responses:
+        "200":
+          description: Lista linii.
+          content:
+            application/json:
+              schema: { type: array, items: { type: object, additionalProperties: true } }
+
+  /ilsip/pass/variants/{przewoznik}/line_id/{linia}:
+    get:
+      tags: [Zgodność z tablicami]
+      summary: Warianty trasy linii
+      parameters:
+        - { $ref: "#/components/parameters/Przewoznik" }
+        - name: linia
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        "200":
+          description: Lista wariantów.
+          content:
+            application/json:
+              schema: { type: array, items: { type: object, additionalProperties: true } }
+
+  /ilsip/pass/day_types/{przewoznik}:
+    get:
+      tags: [Zgodność z tablicami]
+      summary: Typy dni
+      description: "`R` — roboczy, `S` — sobota, `N` — niedziela; maska bitowa jak w oryginale."
+      parameters: [{ $ref: "#/components/parameters/Przewoznik" }]
+      responses:
+        "200":
+          description: Lista typów dni.
+          content:
+            application/json:
+              schema: { type: array, items: { type: object, additionalProperties: true } }
+
+  /ilsip/pass/msgs/{przewoznik}:
+    get:
+      tags: [Zgodność z tablicami]
+      summary: Komunikaty
+      parameters: [{ $ref: "#/components/parameters/Przewoznik" }]
+      responses:
+        "200":
+          description: Lista komunikatów.
+          content:
+            application/json:
+              schema: { type: array, items: { type: object, additionalProperties: true } }
+
+  /ilsip/pass/departures/nearest/{przewoznik}/{slupek}:
+    get:
+      tags: [Zgodność z tablicami]
+      summary: Najbliższe odjazdy z przystanku
+      parameters:
+        - { $ref: "#/components/parameters/Przewoznik" }
+        - { $ref: "#/components/parameters/Slupek" }
+      responses:
+        "200":
+          description: Odjazdy z czasem rzeczywistym w polu `real_time`, gdy jest znany.
+          content:
+            application/json:
+              schema: { type: array, items: { type: object, additionalProperties: true } }
+
+  /ilsip/pass/departures/date/{przewoznik}/{slupek}/{data}:
+    get:
+      tags: [Zgodność z tablicami]
+      summary: Rozkład przystanku na dany dzień
+      description: |
+        W odróżnieniu od oryginału zwraca **cały dzień**, a nie po jednym kursie na wariant trasy.
+      parameters:
+        - { $ref: "#/components/parameters/Przewoznik" }
+        - { $ref: "#/components/parameters/Slupek" }
+        - name: data
+          in: path
+          required: true
+          description: Data w formacie `RRRRMMDD`.
+          schema: { type: string, pattern: "^[0-9]{8}$" }
+          example: "20261208"
+      responses:
+        "200":
+          description: Odjazdy z przystanku w danym dniu.
+          content:
+            application/json:
+              schema: { type: array, items: { type: object, additionalProperties: true } }
+
+  /admin/refresh-static:
+    get:
+      tags: [Obsługa]
+      summary: Odśwież przystanki, linie i warianty tras
+      description: Wymaga parametru `token`, gdy ustawiono `ZKM_ADMIN_TOKEN`.
+      parameters: [{ $ref: "#/components/parameters/Token" }]
+      responses:
+        "200": { description: Przyjęto do wykonania. }
+        "403": { description: Brak tokenu. }
+
+components:
+  parameters:
+    Przewoznik:
+      name: przewoznik
+      in: path
+      required: true
+      description: Identyfikator przewoźnika; dla ZKM Iława zawsze `1`.
+      schema: { type: string, default: "1" }
+    Slupek:
+      name: slupek
+      in: path
+      required: true
+      description: Identyfikator słupka — `00501` albo `005-01`.
+      schema: { type: string }
+      example: "00501"
+    Dzien:
+      name: day
+      in: path
+      required: true
+      description: Data w formacie RRRR-MM-DD.
+      schema: { type: string, format: date }
+      example: "2026-12-07"
+    Token:
+      name: token
+      in: query
+      schema: { type: string }
+
+  responses:
+    NieZnaleziono:
+      description: Nie ma takiego zasobu.
+      content:
+        application/json:
+          schema:
+            type: object
+            properties:
+              error: { type: string }
+
+  schemas:
+    Pojazd:
+      type: object
+      properties:
+        id: { type: ["string", "null"], description: Numer boczny, zawsze dwucyfrowy. }
+        line: { type: ["string", "null"], description: Numer linii. }
+        headsign: { type: ["string", "null"], description: Kierunek. }
+        lat: { type: number }
+        lon: { type: number }
+        delay:
+          type: ["integer", "null"]
+          description: Odchyłka od rozkładu w sekundach; wartość ujemna to jazda przed czasem.
+        trip_id: { type: ["string", "null"], description: Kurs w rozkładzie. }
+        trip_source:
+          type: ["string", "null"]
+          enum: [schedule, live, null]
+          description: "`schedule` — kurs z opublikowanego rozkładu, `live` — tylko z danych bieżących."
+        next_stop:
+          type: ["object", "null"]
+          properties:
+            id: { type: string }
+            name: { type: string }
+        start: { type: ["string", "null"], example: "19:02:00" }
+        end: { type: ["string", "null"], example: "19:24:00" }
+        in_service: { type: boolean, description: Czy pojazd realizuje kurs, czy zjeżdża. }
+        updated: { type: integer }
+
+    Linia:
+      type: object
+      properties:
+        id: { type: string, example: "3" }
+        name: { type: string, example: Nowa Wieś → Długa / Długa → Nowa Wieś }
+        termini:
+          type: array
+          items: { type: string }
+        directions:
+          type: array
+          items: { type: string }
+        variants: { type: integer, description: Liczba wariantów trasy. }
+
+    Przystanek:
+      type: object
+      properties:
+        id: { type: string, example: "00501" }
+        name: { type: string, example: Dworcowa 02 }
+        base_name: { type: string, description: Nazwa bez numeru słupka. }
+        post: { type: ["string", "null"], description: Numer słupka. }
+        lat: { type: number }
+        lon: { type: number }
+        lines:
+          type: array
+          items: { type: string }
+        on_demand: { type: boolean, description: Przystanek na żądanie. }
+
+    Odjazd:
+      type: object
+      properties:
+        line: { type: string }
+        headsign: { type: ["string", "null"] }
+        scheduled: { type: string, example: "19:08:00" }
+        scheduled_at: { type: ["integer", "null"], description: Godzina rozkładowa w sekundach uniksowych. }
+        estimated: { type: ["integer", "null"], description: Godzina przewidywana, gdy znana. }
+        delay: { type: ["integer", "null"] }
+        realtime: { type: boolean }
+        trip_id: { type: ["string", "null"] }
+        trip_source:
+          type: ["string", "null"]
+          enum: [schedule, live, null]
+
+    Kurs:
+      type: object
+      properties:
+        trip_id: { type: string }
+        line: { type: string }
+        headsign: { type: string }
+        service: { type: string, example: ROBOCZY }
+        source: { type: string, enum: [schedule, live] }
+        note: { type: string, description: Kody przy godzinach, np. dni nauki szkolnej. }
+        stops:
+          type: array
+          items:
+            type: object
+            properties:
+              id: { type: string }
+              name: { type: string }
+              time: { type: string, example: "19:08:00" }
+
+    Obserwacja:
+      type: object
+      properties:
+        t: { type: integer, description: Czas odczytu w sekundach uniksowych. }
+        pojazd: { type: ["string", "null"], description: Numer boczny. }
+        linia: { type: ["string", "null"] }
+        kurs: { type: ["string", "null"], description: Identyfikator kursu z rozkładu. }
+        przystanek: { type: ["string", "null"], description: Słupek, do którego pojazd jechał. }
+        odchylka: { type: integer, description: Sekundy; minus = przed czasem. }
+        lat: { type: number }
+        lon: { type: number }
+
+    Statystyki:
+      type: object
+      properties:
+        obserwacji: { type: integer }
+        mediana: { type: ["integer", "null"], description: Mediana odchyłki w sekundach. }
+        srednia: { type: ["integer", "null"] }
+        p90: { type: ["integer", "null"], description: Dziewięćdziesiąty centyl odchyłki. }
+        min: { type: ["integer", "null"] }
+        max: { type: ["integer", "null"] }
+        punktualnosc: { type: ["integer", "null"], description: Udział obserwacji w oknie od -1 do +5 minut, w procentach. }
+
+    ZestawienieDnia:
+      type: object
+      properties:
+        dzien: { type: string, format: date }
+        zbudowano: { type: string, format: date-time }
+        razem: { $ref: "#/components/schemas/Statystyki" }
+        pojazdow: { type: integer }
+        kursow: { type: integer }
+        linie:
+          type: object
+          additionalProperties: { $ref: "#/components/schemas/Statystyki" }
+        godziny:
+          type: object
+          additionalProperties: { $ref: "#/components/schemas/Statystyki" }
+        przystanki:
+          type: object
+          additionalProperties: { $ref: "#/components/schemas/Statystyki" }
+        tides:
+          type: object
+          description: Co trafiło do tabel TIDES dla tego dnia.
+
+    PodsumowanieHistorii:
+      type: object
+      properties:
+        od: { type: string, format: date }
+        do: { type: string, format: date }
+        dni: { type: integer }
+        obserwacji: { type: integer }
+        linie:
+          type: object
+          additionalProperties:
+            type: object
+            properties:
+              obserwacji: { type: integer }
+              mediana: { type: ["integer", "null"] }
+              punktualnosc: { type: ["integer", "null"] }
+
+    Podsumowanie:
+      type: object
+      properties:
+        updated: { type: string, format: date-time }
+        vehicles:
+          type: object
+          properties:
+            in_service: { type: integer }
+            age_seconds: { type: ["integer", "null"] }
+            matched:
+              type: object
+              description: Ile pojazdów powiązano z rozkładem, a ile tylko z danymi bieżącymi.
+              properties:
+                inService: { type: integer }
+                schedule: { type: integer }
+                live: { type: integer }
+                none: { type: integer }
+        network:
+          type: object
+          properties:
+            stops: { type: integer }
+            lines: { type: integer }
+            variants: { type: integer }
+        schedule:
+          type: object
+          properties:
+            source: { type: string, enum: [schedule, live] }
+            feed_version: { type: ["string", "null"] }
+            valid: { type: ["string", "null"], example: "20260901–20280101" }
+            trips: { type: integer }
+            services_today:
+              type: array
+              items: { type: string }
+        day_type_today: { type: string, enum: [R, S, N] }

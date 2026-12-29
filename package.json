@@ -1,0 +1,16 @@
+{
+  "name": "ztm-gtfs",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Rozkład i dane bieżące przewoźnika w standardach GTFS, GTFS Realtime, SIRI-Lite, NeTEx i TIDES — produkt bez marki.",
+  "bin": { "ztm": "bin/ztm.mjs" },
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "test": "node --test --test-concurrency=4 \"test/**/*.test.mjs\""
+  },
+  "devDependencies": {
+    "protobufjs": "^7.4.0",
+    "yaml": "^2.6.1"
+  }
+}

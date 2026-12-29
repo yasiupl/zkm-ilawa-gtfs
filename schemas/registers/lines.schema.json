@@ -1,0 +1,63 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "registers/lines.schema.json",
+  "title": "Rejestr linii i wariantów (lines.json, SPEC 8.2)",
+  "description": "Linia: oznaczenie, nazwa, kolor. Wariant: identyfikator przewoźnika, uporządkowany ciąg słupków (powtórzenia się liczą — 7.2 reguła 9), kierunek, cel (napis na czole), flaga wariantu podstawowego z adnotacją. Liczby kursów nie ma i być nie może (zasada 2): wylicza ją budowa i podaje raport.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["lines", "variants"],
+  "properties": {
+    "$schema": { "type": "string" },
+    "description": { "type": "string" },
+    "lines": { "type": "array", "items": { "$ref": "#/$defs/line" } },
+    "variants": { "type": "array", "items": { "$ref": "#/$defs/variant" } }
+  },
+  "$defs": {
+    "provenance": {
+      "source": { "type": "string", "minLength": 1 },
+      "confirmations": { "type": "integer", "minimum": 0 },
+      "checked_at": { "type": "string", "format": "date" },
+      "note": { "type": "string" }
+    },
+    "line": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["line", "route_id", "name", "color", "text_color", "route_type", "source", "confirmations", "checked_at", "note"],
+      "properties": {
+        "line": { "type": "string", "pattern": "^[A-Za-z0-9]+$", "description": "Oznaczenie linii tak, jak nazywa ją przewoźnik." },
+        "route_id": { "type": "string", "pattern": "^[A-Za-z0-9_-]+$", "description": "Identyfikator w routes.txt — trwały, nie zależy od kolejności." },
+        "name": { "type": "string", "description": "Nazwa linii z rejestru (route_long_name); pusta, gdy nie znamy nazwy aktualnej — nazwy z systemu tablic są nieaktualne (Załącznik D)." },
+        "carrier_name": { "type": ["string", "null"], "description": "Nazwa podawana przez system tablic — tylko do raportu niezgodności, nie do feedu." },
+        "color": { "type": "string", "pattern": "^[0-9A-F]{6}$" },
+        "text_color": { "type": "string", "pattern": "^[0-9A-F]{6}$" },
+        "route_type": { "type": "integer", "enum": [0, 1, 2, 3, 4, 5, 6, 7, 11, 12] },
+        "source": { "$ref": "#/$defs/provenance/source" },
+        "confirmations": { "$ref": "#/$defs/provenance/confirmations" },
+        "checked_at": { "$ref": "#/$defs/provenance/checked_at" },
+        "note": { "$ref": "#/$defs/provenance/note" }
+      }
+    },
+    "variant": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "line", "variant_no", "direction", "destination", "stops", "basic", "basic_note", "status", "source", "confirmations", "checked_at", "note"],
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "description": "Identyfikator wariantu w formacie przewoźnika (np. 3_4_0)." },
+        "line": { "type": "string", "pattern": "^[A-Za-z0-9]+$" },
+        "variant_no": { "type": "integer", "minimum": 1, "maximum": 99, "description": "1–31: numeracja przewoźnika; zakres własny (32–63 w profilu) — wariant nieustalony." },
+        "direction": { "type": "integer", "enum": [0, 1], "description": "Ostatnia cyfra identyfikatora wariantu (6.1)." },
+        "direction_source": { "type": "string", "description": "Tylko wariant nieustalony: skąd znamy kierunek." },
+        "destination": { "type": "string", "minLength": 1, "description": "Napis na czole pojazdu, bez numeru słupka (7.2 reguła 7) — trip_headsign." },
+        "carrier_destination": { "type": "string", "description": "Cel tak, jak opisuje go przewoźnik (z numerem słupka) — do kontroli." },
+        "stops": { "type": "array", "minItems": 2, "items": { "type": "string", "minLength": 1 }, "description": "Uporządkowany ciąg słupków; powtórzenia zostają." },
+        "basic": { "type": "boolean", "description": "Wariant podstawowy — flaga nasza, nie przewoźnika (8.2)." },
+        "basic_note": { "type": "string", "minLength": 1, "description": "Adnotacja: flagę wyznaczamy sami i według jakiej reguły." },
+        "status": { "type": "string", "enum": ["przewoźnik", "nieustalony"] },
+        "source": { "$ref": "#/$defs/provenance/source" },
+        "confirmations": { "$ref": "#/$defs/provenance/confirmations" },
+        "checked_at": { "$ref": "#/$defs/provenance/checked_at" },
+        "note": { "$ref": "#/$defs/provenance/note" }
+      }
+    }
+  }
+}

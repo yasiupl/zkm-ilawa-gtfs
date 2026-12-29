@@ -1,0 +1,92 @@
+{
+  "lines": [
+    {
+      "line": "1",
+      "route_id": "L1",
+      "name": "",
+      "carrier_name": "1 - Zachodnia - Wschodnia",
+      "color": "C0392B",
+      "text_color": "FFFFFF",
+      "route_type": 3,
+      "source": "fikstura",
+      "confirmations": 1,
+      "checked_at": "2026-11-15",
+      "note": ""
+    },
+    {
+      "line": "2",
+      "route_id": "L2",
+      "name": "",
+      "carrier_name": "2 - Szkoła - >Ogrodowa",
+      "color": "1F6AA5",
+      "text_color": "FFFFFF",
+      "route_type": 3,
+      "source": "fikstura",
+      "confirmations": 1,
+      "checked_at": "2026-11-15",
+      "note": ""
+    }
+  ],
+  "variants": [
+    {
+      "id": "1_1_0",
+      "line": "1",
+      "variant_no": 1,
+      "direction": 0,
+      "destination": "Wschodnia",
+      "stops": [
+        "001-01",
+        "002-01",
+        "003-01",
+        "004-01"
+      ],
+      "basic": true,
+      "basic_note": "Flaga nasza, nie przewoźnika (fikstura).",
+      "status": "przewoźnik",
+      "source": "fikstura",
+      "confirmations": 1,
+      "checked_at": "2026-11-15",
+      "note": ""
+    },
+    {
+      "id": "1_1_1",
+      "line": "1",
+      "variant_no": 1,
+      "direction": 1,
+      "destination": "Testowo Zachodnia",
+      "stops": [
+        "004-02",
+        "003-02",
+        "002-02",
+        "001-02"
+      ],
+      "basic": true,
+      "basic_note": "Flaga nasza, nie przewoźnika (fikstura).",
+      "status": "przewoźnik",
+      "source": "fikstura",
+      "confirmations": 1,
+      "checked_at": "2026-11-15",
+      "note": ""
+    },
+    {
+      "id": "2_1_0",
+      "line": "2",
+      "variant_no": 1,
+      "direction": 0,
+      "destination": "Park",
+      "stops": [
+        "011-01",
+        "012-01",
+        "012-01",
+        "013-01"
+      ],
+      "basic": true,
+      "basic_note": "Flaga nasza, nie przewoźnika (fikstura).",
+      "status": "przewoźnik",
+      "source": "fikstura",
+      "confirmations": 1,
+      "checked_at": "2026-11-15",
+      "note": ""
+    }
+  ]
+}

@@ -1,0 +1,72 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "brand.schema.json",
+  "title": "Wydawca (brand.json)",
+  "description": "Kto publikuje opracowanie: nazwa, adresy, licencja, wygląd portalu. Jedno miejsce — bez wartości w kodzie (SPEC 12).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["name", "url", "contact_url", "user_agent_contact", "official", "feed_publisher_name", "license", "lang", "texts", "portal"],
+  "properties": {
+    "$schema": { "type": "string" },
+    "name": { "type": "string", "minLength": 1 },
+    "full_name": { "type": "string" },
+    "url": { "type": "string", "format": "uri" },
+    "contact_url": { "type": "string", "format": "uri" },
+    "contact_email": { "type": "string", "format": "email" },
+    "user_agent_contact": { "type": "string", "minLength": 1, "description": "Adres zwrotny w nagłówku User-Agent pobieraczy." },
+    "official": { "type": "boolean" },
+    "feed_publisher_name": { "type": "string", "minLength": 1 },
+    "license": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "name", "url"],
+      "properties": { "id": { "type": "string" }, "name": { "type": "string" }, "url": { "type": "string", "format": "uri" } }
+    },
+    "lang": { "type": "string", "pattern": "^[a-z]{2}$" },
+    "texts": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["unofficial_note", "attribution"],
+      "properties": {
+        "unofficial_note": { "type": "string", "description": "Dopisek przy official=false, np. „zestawienie nieoficjalne”." },
+        "attribution": { "type": "string", "description": "Zdanie atrybucji; {publisher} i {operator} są podstawiane." }
+      }
+    },
+    "portal": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["title", "colors", "logo", "links"],
+      "properties": {
+        "title": { "type": "string" },
+        "description": { "type": "string" },
+        "colors": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["background", "accent", "paper", "text"],
+          "properties": {
+            "background": { "type": "string", "pattern": "^#[0-9a-fA-F]{6}$" },
+            "accent": { "type": "string", "pattern": "^#[0-9a-fA-F]{6}$" },
+            "paper": { "type": "string", "pattern": "^#[0-9a-fA-F]{6}$" },
+            "text": { "type": "string", "pattern": "^#[0-9a-fA-F]{6}$" },
+            "muted": { "type": "string", "pattern": "^#[0-9a-fA-F]{6}$" }
+          }
+        },
+        "logo": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["alt"],
+          "properties": {
+            "file": { "type": ["string", "null"], "description": "Plik obok brand.json." },
+            "text_before": { "type": "string" },
+            "text_after": { "type": "string" },
+            "alt": { "type": "string" }
+          }
+        },
+        "links": {
+          "type": "array",
+          "items": { "type": "object", "additionalProperties": false, "required": ["label", "url"], "properties": { "label": { "type": "string" }, "url": { "type": "string", "format": "uri" } } }
+        }
+      }
+    }
+  }
+}

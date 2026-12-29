@@ -1,0 +1,83 @@
+{
+ "_opis": "Dowód znaku correction: dwa odczyty z 8.12.2026 i godziny ich kursów z wydania 2026-09-01-74ef2fe432; late — odczyt ponad 300 s po planowym przyjeździe na następny słupek, early — ponad 180 s przed planowym odjazdem z poprzedniego (w środku kursu)",
+ "late": {
+  "fetched_t_ms": 1796709136000,
+  "service_date": "2026-12-08",
+  "trip_id": "Z1-R-2-03-0-0625",
+  "previous": {
+   "seq": 16,
+   "stop_id": "062-02",
+   "arrival_time": "06:45:00",
+   "departure_time": "06:45:00"
+  },
+  "next": {
+   "seq": 17,
+   "stop_id": "049-01",
+   "arrival_time": "06:46:00",
+   "departure_time": "06:46:00"
+  },
+  "vehicle": {
+   "vehicle_side_number": "10",
+   "registration_number": "TEST 00000",
+   "task_number": "1408",
+   "brigade_number": "021",
+   "line_number": "2 - Długa - Iława ul. Lipowy Dwór (ogrody)",
+   "description": "",
+   "status": 0,
+   "correction": 487,
+   "speed": 0.032,
+   "start_course": "06:25:00",
+   "end_course": "06:48:00",
+   "course_symbol": "1408",
+   "position": {
+    "lat": 53.58051,
+    "lon": 19.568879
+   },
+   "direction": "Dworcowa",
+   "last_time": "2026-12-08 06:52:07",
+   "type": 0,
+   "line_variant_id": "2_3_0",
+   "next_stop_id": "04901"
+  }
+ },
+ "early": {
+  "fetched_t_ms": 1796720860000,
+  "service_date": "2026-12-08",
+  "trip_id": "Z1-R-2-01-1-1023",
+  "previous": {
+   "seq": 3,
+   "stop_id": "006-02",
+   "arrival_time": "10:26:00",
+   "departure_time": "10:26:00"
+  },
+  "next": {
+   "seq": 4,
+   "stop_id": "007-01",
+   "arrival_time": "10:28:00",
+   "departure_time": "10:28:00"
+  },
+  "vehicle": {
+   "vehicle_side_number": "08",
+   "registration_number": "TEST 00000",
+   "task_number": "1454",
+   "brigade_number": "2DR",
+   "line_number": "2 - Długa - Iława ul. Lipowy Dwór (ogrody)",
+   "description": "",
+   "status": 0,
+   "correction": -1108,
+   "speed": 0.015,
+   "start_course": "10:23:00",
+   "end_course": "10:43:00",
+   "course_symbol": "1454",
+   "position": {
+    "lat": 53.586104,
+    "lon": 19.564831
+   },
+   "direction": "Iława ul. Lipowy Dwór (ogrody)",
+   "last_time": "2026-12-08 10:07:31",
+   "type": 0,
+   "line_variant_id": "2_1_1",
+   "next_stop_id": "00701"
+  }
+ }
+}

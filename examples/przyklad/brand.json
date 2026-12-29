@@ -1,0 +1,23 @@
+{
+  "$schema": "../../schemas/brand.schema.json",
+  "name": "Przykładowy Wydawca",
+  "full_name": "Przykładowy Wydawca — instancja demonstracyjna",
+  "url": "https://wydawca.example/",
+  "contact_url": "https://wydawca.example/kontakt",
+  "user_agent_contact": "https://wydawca.example/kontakt",
+  "official": false,
+  "feed_publisher_name": "Przykładowy Wydawca (dane nieoficjalne)",
+  "license": { "id": "CC-BY-4.0", "name": "Creative Commons Uznanie autorstwa 4.0", "url": "https://creativecommons.org/licenses/by/4.0/deed.pl" },
+  "lang": "pl",
+  "texts": {
+    "unofficial_note": "zestawienie nieoficjalne",
+    "attribution": "{publisher} na podstawie publicznych danych {operator}. Zestawienie nieoficjalne."
+  },
+  "portal": {
+    "title": "Dane komunikacji — Przykładowy Wydawca",
+    "description": "Rozkład i dane bieżące w otwartych standardach.",
+    "colors": { "background": "#1f2933", "accent": "#3eb489", "paper": "#ffffff", "text": "#1f2933", "muted": "#616e7c" },
+    "logo": { "file": null, "text_before": "Przykładowy", "text_after": " Wydawca", "alt": "Przykładowy Wydawca" },
+    "links": [{ "label": "Strona wydawcy", "url": "https://wydawca.example/" }]
+  }
+}

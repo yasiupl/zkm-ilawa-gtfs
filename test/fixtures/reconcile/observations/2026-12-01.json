@@ -1,0 +1,162 @@
+{
+  "v": 1,
+  "operator": "test-op",
+  "service_date": "2026-12-01",
+  "day_type": "R",
+  "closed": true,
+  "feed_version": "2026-09-01-fikstura-Z1",
+  "journeys": [
+    {
+      "key": "Z1-R-1-01-0-0600",
+      "trip": "test-op:Z1-R-1-01-0-0600",
+      "line": "1",
+      "variant": "1_1_0",
+      "planned_start": "06:00:00",
+      "first_ms": 0,
+      "last_ms": 0,
+      "readings": 30,
+      "vehicles": [
+        "15"
+      ],
+      "brigades": [
+        "1A"
+      ],
+      "tasks": [
+        "101"
+      ],
+      "levels": [
+        2
+      ]
+    },
+    {
+      "key": "Z1-R-1-01-0-0700",
+      "trip": "test-op:Z1-R-1-01-0-0700",
+      "line": "1",
+      "variant": "1_1_0",
+      "planned_start": "07:00:00",
+      "first_ms": 0,
+      "last_ms": 0,
+      "readings": 30,
+      "vehicles": [
+        "15"
+      ],
+      "brigades": [
+        "1A"
+      ],
+      "tasks": [
+        "102"
+      ],
+      "levels": [
+        2
+      ]
+    },
+    {
+      "key": "Z1-R-1-01-0-0800",
+      "trip": "test-op:Z1-R-1-01-0-0800",
+      "line": "1",
+      "variant": "1_1_0",
+      "planned_start": "08:00:00",
+      "first_ms": 0,
+      "last_ms": 0,
+      "readings": 30,
+      "vehicles": [
+        "15"
+      ],
+      "brigades": [
+        "2B"
+      ],
+      "tasks": [
+        "103"
+      ],
+      "levels": [
+        2
+      ]
+    },
+    {
+      "key": null,
+      "trip": null,
+      "line": "1",
+      "variant": "1_1_0",
+      "planned_start": "09:01:00",
+      "first_ms": 0,
+      "last_ms": 0,
+      "readings": 30,
+      "vehicles": [
+        "15"
+      ],
+      "brigades": [
+        "4D"
+      ],
+      "tasks": [
+        "104"
+      ],
+      "levels": []
+    },
+    {
+      "key": "Z1-R-1-01-1-0630",
+      "trip": "test-op:Z1-R-1-01-1-0630",
+      "line": "1",
+      "variant": "1_1_1",
+      "planned_start": "06:30:00",
+      "first_ms": 0,
+      "last_ms": 0,
+      "readings": 30,
+      "vehicles": [
+        "15"
+      ],
+      "brigades": [
+        "1A"
+      ],
+      "tasks": [
+        "201"
+      ],
+      "levels": [
+        2
+      ]
+    },
+    {
+      "key": "Z1-R-1-01-1-0830",
+      "trip": "test-op:Z1-R-1-01-1-0830",
+      "line": "1",
+      "variant": "1_1_1",
+      "planned_start": "08:30:00",
+      "first_ms": 0,
+      "last_ms": 0,
+      "readings": 30,
+      "vehicles": [
+        "15"
+      ],
+      "brigades": [
+        "1A"
+      ],
+      "tasks": [
+        "202"
+      ],
+      "levels": [
+        2
+      ]
+    },
+    {
+      "key": "Z1-R-2-01-0-0615",
+      "trip": "test-op:Z1-R-2-01-0-0615",
+      "line": "2",
+      "variant": "2_1_0",
+      "planned_start": "06:15:00",
+      "first_ms": 0,
+      "last_ms": 0,
+      "readings": 30,
+      "vehicles": [
+        "15"
+      ],
+      "brigades": [
+        "3C"
+      ],
+      "tasks": [
+        "301"
+      ],
+      "levels": [
+        2
+      ]
+    }
+  ]
+}

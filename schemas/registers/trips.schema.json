@@ -1,0 +1,33 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "registers/trips.schema.json",
+  "title": "Rejestr kursów — migawka (trips.json, SPEC 8.4, 6.6)",
+  "description": "Klucz kursu ↔ numer kursu przewoźnika ↔ brygada, status aktywny/zastąpiony (z datą i następcą), pochodzenie i liczba potwierdzeń. Cechy kursu (typ dnia, linia, wariant, kierunek, start) czyta się z klucza bez tabeli (6.3), więc rejestr ich nie powtarza; liczby słupków nie zapisuje (wartość wyliczona).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["trips"],
+  "properties": {
+    "$schema": { "type": "string" },
+    "description": { "type": "string" },
+    "trips": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["key", "operator_trip_id", "block_id", "status", "successor", "replaced_on", "source", "confirmations", "checked_at", "note"],
+        "properties": {
+          "key": { "type": "string", "pattern": "^[A-Z][0-9]+-[A-Za-z0-9]+-[A-Za-z0-9]+-\\d{2}-[01]-\\d{4,}(-([2-9]|[1-9][0-9]+))?$", "description": "Klucz kursu w postaci lokalnej (6.3)." },
+          "operator_trip_id": { "type": ["string", "null"], "pattern": "^\\S+$" },
+          "block_id": { "type": ["string", "null"], "pattern": "^\\S+$" },
+          "status": { "type": "string", "enum": ["aktywny", "zastąpiony"] },
+          "successor": { "type": ["string", "null"], "description": "Klucz następcy, gdy status = zastąpiony." },
+          "replaced_on": { "type": ["string", "null"], "format": "date" },
+          "source": { "type": "string", "minLength": 1 },
+          "confirmations": { "type": "integer", "minimum": 0, "description": "W ilu dobach tego samego typu dnia widziano tę samą wartość (próg 8.4)." },
+          "checked_at": { "type": ["string", "null"], "format": "date" },
+          "note": { "type": "string" }
+        }
+      }
+    }
+  }
+}

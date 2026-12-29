@@ -78,7 +78,7 @@ Cztery klasy w czterech katalogach (`SPEC.md` 10.4, 13.2), w każdym podkatalog 
   Marcina.
 - Format archiwum surowego jest nadzbiorem formatu pierwszej implementacji (te same katalogi
   `surowe-zywe`, `surowe-rozklad/{dni,tresci}` i pola `t`, `zrodlo`, `url`/`sciezka`, `sha`, `tresc`,
-  `bezZmian`). ztm-gtfs czyta archiwum od 7.12 bez konwersji; stary czytnik czyta nowe pliki
+  `bezZmian`). ztm-gtfs czyta archiwum od 8.12 bez konwersji; stary czytnik czyta nowe pliki
   (warunek odwrotu). Jedyna zmiana reguły: plik doby strumienia jest samowystarczalny.
 - **Archiwum RT** nie ma w kopii, bo odtwarza je `odtworz` z klasy A (`SPEC.md` 10.3, krok 13).
 
@@ -154,18 +154,18 @@ Każda zamknięta doba jest porównywana odczyt po odczycie; o przełączeniu de
 ### Historia z dotychczasowej instancji
 
 Kanały RT, dziennik obserwacji i punktualność nowej instancji zaczynają się od dnia, od którego są
-surowe odpowiedzi systemu tablic: 7.12.2026. Każdą zamkniętą dobę liczy od nowa `odtworz`, rozkładem,
+surowe odpowiedzi systemu tablic: 8.12.2026. Każdą zamkniętą dobę liczy od nowa `odtworz`, rozkładem,
 który wtedy obowiązywał, i po imporcie wydań. Wynik trafia do klasy C (skrypt `infra/ztm-gtfs/historia.sh`
 w 14-200.pl); paczki TIDES dorabia najbliższe zadanie nocne.
 
-- Doby 7 i 8.12 są starsze niż pierwsze wydanie w archiwum (opublikowane 9.12), więc dostają je
-  jawnie przez `--release`.
+- Doba 8.12 dostaje wydanie opublikowane w nocy z 8 na 9.12, przed końcem doby obsługi. Dobę bez
+  takiego wydania skrypt liczy najstarszym wydaniem, jawnie przez `--release`.
 - Gotowych plików dawnej instancji nie przejmujemy: powstały innym programem i nie dałoby się ich
   sprawdzić. Zostają w starym katalogu do porównania.
 - Punktualność z tych dni się zmieni, bo dawny serwer liczył każdą próbkę GPS, a ztm-gtfs jeden
   przejazd przez słupek (`SPEC.md` 11).
-- Sprzed 7.12.2026 surowych danych nie ma i tej historii nie da się odtworzyć.
-- Retencja surowego strumienia w starym stosie (180 dni) usunie dobę 7.12 dopiero w czerwcu 2027.
+- Sprzed 8.12.2026 surowych danych na serwerze nie ma i tej historii nie da się odtworzyć.
+- Retencja surowego strumienia w starym stosie (180 dni) usunie dobę 8.12 dopiero w czerwcu 2027.
 
 ## 7. Przełączenie (w nocy, 23:30–02:00)
 
@@ -177,14 +177,14 @@ w 14-200.pl); paczki TIDES dorabia najbliższe zadanie nocne.
    zostają nietknięte.
 4. `docker compose up -d` z pliku docelowego: serwer i pobieracz ztm-gtfs — przerwa w archiwum
    surowym nie dłuższa niż jeden cykl pobierania.
-5. `docker compose down` starego stosu (`down`, nie `stop` — zatrzymany kontener to alarm): w tej
+5. `docker compose --profile jobs down` starego stosu (razem z zadaniami z timerów; `down`, nie `stop` — zatrzymany kontener to alarm): w tej
    chwili `dane.14-200.pl` przechodzi na regułę nowego serwera.
 6. **Zaraz potem** MOTIS: `motis-pobieranie` założony od nowa z `ZKM_API=http://ztm-gtfs:8742`,
    pobranie, import, restart (bez czekania do 03:30) — serwer i silnik tras zmieniają wydanie razem.
 7. Zmiana hosta: timer zadania nocnego ztm-gtfs na 03:00, timer `zkm-budowa` wyłączony.
 8. Odbiór: kryteria kroku 15 (pkt 9).
 
-**Odwrót** — przez całą dobę przełączenia i do decyzji o sprzątaniu: `docker compose down` ztm-gtfs,
+**Odwrót** — przez całą dobę przełączenia i do decyzji o sprzątaniu: `docker compose --profile jobs down` ztm-gtfs,
 `mv` katalogów z powrotem (format zgodny w obie strony), `up -d` dotychczasowego stosu (jego reguła
 znów wygrywa priorytetem), `ZKM_API` w MOTIS-ie z powrotem, przeładowanie MOTIS-a, timery z powrotem.
 Po przełączeniu z 14-200.pl znika dawny kod jednym PR-em (`SPEC.md` 2) — dopiero po okresie odwrotu;

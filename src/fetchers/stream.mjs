@@ -281,7 +281,7 @@ export function createStreamFetcher({ profile, brand, rawDir, log, intervalS = n
   // pobieracza zamarłby razem z nim i alarm „archiwum surowe stoi” nigdy by nie zadziałał.
   // Te same liczby zostają w pliku stanu jako pola opisowe (`archive`).
   const registry = new Registry();
-  const requests = registry.counter('ztm_source_requests_total', 'Zapytania pobieraczy do źródeł: ok, error, timeout');
+  const requests = registry.counter('gtfs_source_requests_total', 'Zapytania pobieraczy do źródeł: ok, error, timeout');
   const labels = { operator: slug, source: SOURCE };
 
   let lock = null;
@@ -397,7 +397,7 @@ export function createStreamFetcher({ profile, brand, rawDir, log, intervalS = n
   }
 
   function writeStateFile() {
-    // Błędy przetwarzania tego przewoźnika (`ztm_errors_total`, komponent `…/<slug>`), żeby dwa
+    // Błędy przetwarzania tego przewoźnika (`gtfs_errors_total`, komponent `…/<slug>`), żeby dwa
     // pliki stanu jednego procesu nie dawały serwerowi tych samych serii.
     const own = processRegistry.toFamilies()
       .map((f) => ({ ...f, samples: f.samples.filter((s) => String(s.labels?.component ?? '').split('/').includes(slug)) }))
@@ -489,14 +489,14 @@ export function createStreamFetcher({ profile, brand, rawDir, log, intervalS = n
         nextCycle = Math.max(nextCycle + intervalMs, now());
       }
       writeStateFile();
-      const counts = registry.toFamilies().find((f) => f.name === 'ztm_source_requests_total')?.samples ?? [];
+      const counts = registry.toFamilies().find((f) => f.name === 'gtfs_source_requests_total')?.samples ?? [];
       log.info('pobieracz zatrzymany', { requests: Object.fromEntries(counts.map((s) => [s.labels.result, s.value])) });
       return 0;
     },
   };
 }
 
-/** `ztm pobieracz [--operator <slug>] [--interval <s>] [--once]` */
+/** `pobieracz [--operator <slug>] [--interval <s>] [--once]` */
 export async function main(args, { cfg, log }) {
   let opts;
   try {

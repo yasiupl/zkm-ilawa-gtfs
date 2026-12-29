@@ -97,7 +97,7 @@ export async function startServer({ cfg, log, deps, clock = { now: () => Date.no
   return { server, app, operators, port: address.port, close };
 }
 
-/** `ztm serwer` — działa do sygnału; zwraca 0 po uporządkowanym zatrzymaniu. */
+/** `serwer` — działa do sygnału; zwraca 0 po uporządkowanym zatrzymaniu. */
 export async function main(args, { cfg, log, deps = null, listen = {}, clock = null } = {}) {
   const srv = await startServer({ cfg, log, deps: deps ?? (await loadDeps()), ...listen, ...(clock ? { clock } : {}) });
   return new Promise((resolve) => {

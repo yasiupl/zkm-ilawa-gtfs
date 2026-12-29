@@ -23,7 +23,7 @@ export function createStubEngine({ profile, rtDir, log, registry }) {
     calls: { setSchedule: 0, onSnapshot: 0, close: 0, current: 0 },
   };
   // Rodzina wystawiana przez „silnik” — serwer ma ją wziąć stąd i nie dublować.
-  const conflicts = registry.counter('ztm_binding_conflicts_total', 'Dwa pojazdy na jednym wykonaniu kursu (zaślepka)');
+  const conflicts = registry.counter('gtfs_binding_conflicts_total', 'Dwa pojazdy na jednym wykonaniu kursu (zaślepka)');
   conflicts.inc({}, 0);
   const archiveDir = path.join(rtDir, 'archive');
   let cache = null;

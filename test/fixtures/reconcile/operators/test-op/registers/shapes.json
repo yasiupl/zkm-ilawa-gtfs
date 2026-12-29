@@ -17,8 +17,8 @@
         "osm_extract": {
           "file": "osm-old.osm",
           "date": "2026-11-01",
-          "sha256": "290c14be42f00718ef0b244d865937ee3e2cf04fbec110e58ed954f683229288",
-          "bytes": 5814
+          "sha256": "05b253b75a1deea509dd339b08b2410cda51e7492c649bdd6e3a5793ccabcafe",
+          "bytes": 5820
         },
         "router": "fikstura",
         "computed_at": "2026-11-15",
@@ -43,8 +43,8 @@
         "osm_extract": {
           "file": "osm-old.osm",
           "date": "2026-11-01",
-          "sha256": "290c14be42f00718ef0b244d865937ee3e2cf04fbec110e58ed954f683229288",
-          "bytes": 5814
+          "sha256": "05b253b75a1deea509dd339b08b2410cda51e7492c649bdd6e3a5793ccabcafe",
+          "bytes": 5820
         },
         "router": "fikstura",
         "computed_at": "2026-11-15",
@@ -69,8 +69,8 @@
         "osm_extract": {
           "file": "osm-old.osm",
           "date": "2026-11-01",
-          "sha256": "290c14be42f00718ef0b244d865937ee3e2cf04fbec110e58ed954f683229288",
-          "bytes": 5814
+          "sha256": "05b253b75a1deea509dd339b08b2410cda51e7492c649bdd6e3a5793ccabcafe",
+          "bytes": 5820
         },
         "router": "fikstura",
         "computed_at": "2026-11-15",

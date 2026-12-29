@@ -65,12 +65,12 @@ export function createRtEngine({ profile, rtDir, log = null, registry = null, ad
   const reg = registry ?? new Registry();
   const labels = { operator: slug };
   const m = {
-    vehicles: reg.gauge('ztm_vehicles', 'Pojazdy w kanałach (w czasie życia ramki): bound, unbound'),
-    levels: reg.gauge('ztm_binding_vehicles', 'Pojazdy w kanałach według poziomu wiązania (6.7): 1, 2, 3, none'),
-    conflicts: reg.counter('ztm_binding_conflicts_total', 'Dwa pojazdy na jednym wykonaniu kursu (para wykonanie + pojazd bez kursu)'),
-    mismatch: reg.gauge('ztm_calendar_mismatch', '1 — typ dnia przewoźnika inny niż w wydaniu dla doby bieżącej'),
-    delay: reg.gauge('ztm_delay_seconds', 'Odchyłka floty związanej z kursem (s): median, p90, min, max'),
-    punctuality: reg.gauge('ztm_punctuality_ratio', 'Udział punktualnych przejazdów ostatniej zamkniętej doby'),
+    vehicles: reg.gauge('gtfs_vehicles', 'Pojazdy w kanałach (w czasie życia ramki): bound, unbound'),
+    levels: reg.gauge('gtfs_binding_vehicles', 'Pojazdy w kanałach według poziomu wiązania (6.7): 1, 2, 3, none'),
+    conflicts: reg.counter('gtfs_binding_conflicts_total', 'Dwa pojazdy na jednym wykonaniu kursu (para wykonanie + pojazd bez kursu)'),
+    mismatch: reg.gauge('gtfs_calendar_mismatch', '1 — typ dnia przewoźnika inny niż w wydaniu dla doby bieżącej'),
+    delay: reg.gauge('gtfs_delay_seconds', 'Odchyłka floty związanej z kursem (s): median, p90, min, max'),
+    punctuality: reg.gauge('gtfs_punctuality_ratio', 'Udział punktualnych przejazdów ostatniej zamkniętej doby'),
   };
   m.conflicts.inc(labels, 0);
 

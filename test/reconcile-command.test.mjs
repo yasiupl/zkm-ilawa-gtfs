@@ -40,7 +40,7 @@ function hashDir(dir) {
 }
 
 const copyRegisters = () => {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ztm-uzg-rej-'));
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'gtfs-uzg-rej-'));
   for (const f of REGISTER_FILES) fs.copyFileSync(path.join(REG, f), path.join(dir, f));
   return dir;
 };
@@ -68,7 +68,7 @@ function writeArchive(rawDir) {
 }
 
 function setup({ archive = true } = {}) {
-  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'ztm-uzg-'));
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'gtfs-uzg-'));
   const dirs = { raw: path.join(root, 'surowe'), releases: path.join(root, 'wydania'), rt: path.join(root, 'rt'), out: path.join(root, 'wyniki') };
   for (const d of Object.values(dirs)) fs.mkdirSync(d, { recursive: true });
   const obs = path.join(dirs.rt, 'test-op', 'observations');
@@ -176,8 +176,8 @@ test('--apply nanosi domyślnie tylko „wysoka”; po nim brygada w block_id pa
     }),
   };
   const brand = loadBrand(brandFile);
-  const a = buildGtfs({ model, registers: reg, profile, brand, programVersion: 'ztm-gtfs/test' });
-  const b = buildGtfs({ model, registers: loadRegisters(copy), profile, brand, programVersion: 'ztm-gtfs/test' });
+  const a = buildGtfs({ model, registers: reg, profile, brand, programVersion: 'zkm-ilawa-gtfs/test' });
+  const b = buildGtfs({ model, registers: loadRegisters(copy), profile, brand, programVersion: 'zkm-ilawa-gtfs/test' });
   assert.ok(a.zip.equals(b.zip), 'dwie budowy z tych samych rejestrów dają identyczny plik');
   const rows = parseCsv(a.files.find((f) => f.name === 'trips.txt').data);
   const confirmed = [...reg.trips.values()].filter((r) => r.status === 'aktywny' && r.block_id);

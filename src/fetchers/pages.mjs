@@ -206,7 +206,7 @@ export function readVariantsFile(registersDir, log) {
   }
 }
 
-/** `ztm pobierz-rozklad [--operator <slug>] [--max-pages <n>]` */
+/** `pobierz-rozklad [--operator <slug>] [--max-pages <n>]` */
 export async function main(args, { cfg, log }) {
   let opts;
   try {

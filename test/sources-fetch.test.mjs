@@ -23,7 +23,7 @@ const SLUG = 'przewoznik-testowy';
 const BRAND = { user_agent_contact: 'https://example.invalid/kontakt' };
 const base = loadOperator('zkm-ilawa');
 const TZ = base.tz;
-const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'ztm-zrodla-'));
+const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'gtfs-zrodla-'));
 const local = (date, hms) => localToEpochMs(date, hms.split(':').reduce((a, x) => a * 60 + Number(x), 0), TZ);
 
 /** Profil testowy: źródło na lokalnym serwerze, krótki limit czasu, bez ponowień (chyba że test chce). */
@@ -98,7 +98,7 @@ function captureLog() {
 }
 
 const readLines = (file) => fs.readFileSync(file, 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l));
-const counters = (state) => Object.fromEntries((state.families.find((f) => f.name === 'ztm_source_requests_total')?.samples ?? [])
+const counters = (state) => Object.fromEntries((state.families.find((f) => f.name === 'gtfs_source_requests_total')?.samples ?? [])
   .map((s) => [s.labels.result, s.value]));
 
 test('opcje polecenia', () => {
@@ -188,7 +188,7 @@ test('każda odpowiedź w archiwum, także nieudana; migawka nigdy ze starą tre
   // Plik stanu: liczniki zapytań, czasy ostatnich sukcesów, rozmiar archiwum.
   const state = JSON.parse(fs.readFileSync(path.join(rawDir, STATE_FILE), 'utf8'));
   assert.deepEqual(counters(state), { ok: 2 + steps.length, error: 5, timeout: 1 });
-  const sample = state.families.find((f2) => f2.name === 'ztm_source_requests_total').samples[0];
+  const sample = state.families.find((f2) => f2.name === 'gtfs_source_requests_total').samples[0];
   assert.deepEqual(Object.keys(sample.labels).sort(), ['operator', 'result', 'source']);
   assert.equal(sample.labels.operator, SLUG);
   assert.equal(sample.labels.source, 'epasazer');
@@ -197,7 +197,7 @@ test('każda odpowiedź w archiwum, także nieudana; migawka nigdy ze starą tre
   assert.equal(state.archive.last_write_ms, times[7]);
   assert.equal(state.archive.bytes, fs.statSync(file).size);
   // Wiek zapisu i rozmiar archiwum serwer liczy z dysku — w pliku stanu nie ma ich mierników.
-  assert.deepEqual(state.families.map((f2) => f2.name), ['ztm_source_requests_total']);
+  assert.deepEqual(state.families.map((f2) => f2.name), ['gtfs_source_requests_total']);
 
   // Restart: migawka z dysku — nieudana próba nowego procesu też nie podmienia treści.
   const f2 = createStreamFetcher({ profile: testProfile(src.url), brand: BRAND, rawDir, log, now: clock.now, sleep: clock.sleep });
@@ -434,7 +434,7 @@ const waitFor = async (cond, ms, what) => {
 };
 
 const run = (args, env) => {
-  const child = spawn(process.execPath, [path.join(ROOT, 'bin', 'ztm.mjs'), 'pobieracz', ...args], { env: { ...process.env, ...env }, stdio: ['ignore', 'ignore', 'pipe'] });
+  const child = spawn(process.execPath, [path.join(ROOT, 'bin', 'zkm.mjs'), 'pobieracz', ...args], { env: { ...process.env, ...env }, stdio: ['ignore', 'ignore', 'pipe'] });
   let stderr = '';
   child.stderr.on('data', (d) => { stderr += d; });
   const done = new Promise((resolve) => child.on('exit', (code, signal) => resolve({ code, signal, stderr })));
@@ -461,11 +461,11 @@ test('proces: drugi pisarz kończy się kodem 75, SIGTERM kończy bieżący zapi
   });
   t.after(() => src.close());
   const inst = makeInstance(src.url, { vehicles_interval_s: 1, messages_interval_s: 1 });
-  first = run([], { ZTM_CONFIG: inst.file });
+  first = run([], { GTFS_CONFIG: inst.file });
   t.after(() => first.child.kill('SIGKILL'));
   await waitFor(() => src.count('moving_vehicles/1') >= 1 && fs.existsSync(path.join(inst.rawDir, 'migawka.json')), 10000, 'pierwsze pobranie');
 
-  const second = await run(['--once'], { ZTM_CONFIG: inst.file }).done;
+  const second = await run(['--once'], { GTFS_CONFIG: inst.file }).done;
   assert.equal(second.code, EXIT_LOCKED, second.stderr);
   assert.match(second.stderr, /drugi pisarz nie startuje/);
   armed = true;

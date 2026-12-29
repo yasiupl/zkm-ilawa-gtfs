@@ -1,4 +1,4 @@
-# ztm-gtfs — specyfikacja
+# zkm-ilawa-gtfs — specyfikacja
 
 **Wersja 1.0.0 · projekt do akceptacji · 8.12.2026**
 
@@ -16,7 +16,7 @@ na danych. Dołożone są do niej:
 - decyzje Marcina z 8.12.2026 (próg pewności brygady, przebiegi pod uzgadniaczem,
   jednorazowy walidator MobilityData, „ostateczny test” wobec rozkładu na stronie),
 - wiedza z kodu w 14-200.pl (`main` @ `e933674`) i z pomiarów z 7–8.12.2026,
-- nowy podział: **ztm-gtfs jako produkt „white-label”** i instancja z marką 14-200.pl.
+- nowy podział: **zkm-ilawa-gtfs jako produkt „white-label”** i instancja z marką 14-200.pl.
 
 Wszystko, co w tym dokumencie jest **nowe** wobec 5.0.0–7.3.1, jest tak oznaczone
 w Załączniku A, żeby akceptacja była świadoma, a nie przez przeoczenie.
@@ -53,7 +53,7 @@ w programie Rozkład7xp i jest publikowany jako strony WWW, system tablic przyst
 pokazuje pozycje pojazdów na żywo, a raz — w grudniu 2025 — przewoźnik wygenerował nawet
 poprawny plik GTFS.
 
-**ztm-gtfs** składa te rozproszone dane w jeden otwarty zbiór i publikuje go w standardzie,
+**zkm-ilawa-gtfs** składa te rozproszone dane w jeden otwarty zbiór i publikuje go w standardzie,
 z którego korzysta każda aplikacja transportowa. Równolegle mierzy, czego w danych przewoźnika
 brakuje, i zamienia pomiary w raport — bo docelowo ma przestać być potrzebny: gdy przewoźnik
 zacznie publikować własny GTFS, zostaje tylko kanał czasu rzeczywistego, dopóki i tego nie wystawi.
@@ -74,19 +74,19 @@ przewoźnik **ZKM Iława**, adres **dane.14-200.pl**. Kolejny przewoźnik na tyc
 
 | Repozytorium | Zawiera | Nie zawiera |
 | --- | --- | --- |
-| **ztm-gtfs** (to) | pobieracze, archiwum surowe, profile przewoźników z rejestrami, uzgadniacz, budowę, bramkę jakości, archiwum wydań, serwer (rdzeń GTFS/GTFS-RT i nakładki: SIRI-Lite, NeTEx, TIDES, GeoJSON, własne API), odtwarzacz, raporty, szablon portalu danych, testy, dokumentację uruchomienia | marki konkretnego wydawcy, silnika tras, strony pasażerskiej |
-| **14-200.pl** | silnik tras MOTIS (trasy.14-200.pl) z listą feedów, stronę `/komunikacja/`, **instancję ztm-gtfs z marką 14-200.pl** (konfiguracja wydawcy, wybór przewoźników, adres dane.14-200.pl, definicja usługi), stronę opisu danych `/komunikacja/dane/` | kodu pobierania, składania i publikacji danych |
+| **zkm-ilawa-gtfs** (to) | pobieracze, archiwum surowe, profile przewoźników z rejestrami, uzgadniacz, budowę, bramkę jakości, archiwum wydań, serwer (rdzeń GTFS/GTFS-RT i nakładki: SIRI-Lite, NeTEx, TIDES, GeoJSON, własne API), odtwarzacz, raporty, szablon portalu danych, testy, dokumentację uruchomienia | marki konkretnego wydawcy, silnika tras, strony pasażerskiej |
+| **14-200.pl** | silnik tras MOTIS (trasy.14-200.pl) z listą feedów, stronę `/komunikacja/`, **instancję zkm-ilawa-gtfs z marką 14-200.pl** (konfiguracja wydawcy, wybór przewoźników, adres dane.14-200.pl, definicja usługi), stronę opisu danych `/komunikacja/dane/` | kodu pobierania, składania i publikacji danych |
 | **infrastruktura** | wdrożenie na blade'ach: wersja kodu, jednostki i timery, wolumeny, kopie zapasowe, monitoring, routing | logiki |
 
 Granice między nimi to wyłącznie **adresy HTTP i pliki konfiguracji** — 14-200.pl nie importuje
-kodu ztm-gtfs, a ztm-gtfs nie wie, że istnieje MOTIS ani strona `/komunikacja/`.
+kodu zkm-ilawa-gtfs, a zkm-ilawa-gtfs nie wie, że istnieje MOTIS ani strona `/komunikacja/`.
 
-**Profile przewoźników leżą w ztm-gtfs**, a nie w instancji: rejestry opisują dane przewoźnika,
+**Profile przewoźników leżą w zkm-ilawa-gtfs**, a nie w instancji: rejestry opisują dane przewoźnika,
 nie wydawcy, i każdy wydawca publikujący tego przewoźnika potrzebuje tych samych. Dodatkowo
 zmiana rejestru w 14-200.pl uruchamiałaby budowę strony na Vercelu. *(Do potwierdzenia przy
 akceptacji — Załącznik A, poz. N4.)*
 
-Po przełączeniu produkcji na ztm-gtfs z 14-200.pl znikają jednym PR-em: `automatyzacje/zkm/`,
+Po przełączeniu produkcji na zkm-ilawa-gtfs z 14-200.pl znikają jednym PR-em: `automatyzacje/zkm/`,
 `infra/zkm/`, `infra/zkm-metryki/`, testy `tests/zkm-*`, `.github/workflows/zkm.yml`
 i pliki danych komunikacji w `src/komunikacja/dane/` poza tymi, których używa wyłącznie strona.
 
@@ -271,7 +271,7 @@ flowchart TB
     S4["OpenStreetMap<br/>wycinek + trasownik"]
   end
 
-  subgraph ZG["ztm-gtfs"]
+  subgraph ZG["zkm-ilawa-gtfs"]
     P1["pobieracz Rozkładu7xp<br/>zadanie nocne"]
     P2["pobieracz systemu tablic<br/>ciągły, jedyny pytający:<br/>pojazdy ~8 s, komunikaty 60 s,<br/>rejestry i odjazdy raz na dobę"]
     AR["archiwum surowe<br/>niezmienne, nigdy publikowane"]
@@ -392,7 +392,7 @@ Własności, które są częścią kontraktu:
 - **wersja schematu w przedrostku** — zmiana układu pól jest widoczna gołym okiem i jest
   ogłaszana w `feed_version`,
 - **zgodność wstecz z 14-200.pl** — schemat `Z1` jest tym samym schematem, który publikuje
-  dotychczasowa implementacja; przejście na ztm-gtfs nie zmienia ani jednego `trip_id`.
+  dotychczasowa implementacja; przejście na zkm-ilawa-gtfs nie zmienia ani jednego `trip_id`.
 
 Upakowanie binarne w base32 (`Z-K3F7Q2`) zostało **odrzucone** w 4.3.0: w paczce ważącej ~70 kB
 nie oszczędza niczego mierzalnego, a kosztuje czytelność i dokłada do kontraktu specyfikację
@@ -738,7 +738,7 @@ połączeń jest silnik tras.
 
 - **Metody:** `GET` i `HEAD`; `OPTIONS` → 204; pozostałe → 405 (w pierwszej implementacji
   `POST` działał jak `GET`). Operacje administracyjne (`/admin/*`) — wyłącznie `POST`
-  z nagłówkiem `Authorization: Bearer`; bez `ZTM_ADMIN_TOKEN` w środowisku → 403; token nigdy
+  z nagłówkiem `Authorization: Bearer`; bez `GTFS_ADMIN_TOKEN` w środowisku → 403; token nigdy
   w adresie; żadna operacja nie kasuje danych.
 - **CORS:** `Access-Control-Allow-Origin: *` na każdej odpowiedzi, także na przekierowaniu
   i błędzie; `Access-Control-Expose-Headers` z nagłówkami wycofania, `ETag` i `Link` — inaczej
@@ -1005,11 +1005,11 @@ odcinało też odczyt), a część była ignorowana (licencja wpisana w kod mimo
 
 | Plik | Gdzie leży | Zawartość |
 | --- | --- | --- |
-| **profil przewoźnika** `operators/<slug>/operator.json` | ztm-gtfs | `slug`; dane do `agency.txt` (nazwa, adres WWW, strefa czasowa, język); początek doby obsługi; prostokąt obszaru; adaptery źródeł (adresy, identyfikator klienta, przewoźnik w systemie tablic, odstępy odpytywania, formaty identyfikatorów słupków i wariantów, etykiety typów dni, reguły rozpoznawania legendy, reguły normalizacji nazw — np. usunięcie przedrostka miejscowości, „O2” → „02”); województwo dla ferii; schemat klucza (`Z1`) i zakres wariantów własnych (32–63); czas życia ramki pojazdu (120 s), postać kanoniczna numeru bocznego, zgoda na publikację tablic rejestracyjnych, godziny kursowania (do alarmów); progi (spór pozycji 100 m, tolerancja kontroli ±1 min, dopasowanie przybliżone 150 s) |
+| **profil przewoźnika** `operators/<slug>/operator.json` | zkm-ilawa-gtfs | `slug`; dane do `agency.txt` (nazwa, adres WWW, strefa czasowa, język); początek doby obsługi; prostokąt obszaru; adaptery źródeł (adresy, identyfikator klienta, przewoźnik w systemie tablic, odstępy odpytywania, formaty identyfikatorów słupków i wariantów, etykiety typów dni, reguły rozpoznawania legendy, reguły normalizacji nazw — np. usunięcie przedrostka miejscowości, „O2” → „02”); województwo dla ferii; schemat klucza (`Z1`) i zakres wariantów własnych (32–63); czas życia ramki pojazdu (120 s), postać kanoniczna numeru bocznego, zgoda na publikację tablic rejestracyjnych, godziny kursowania (do alarmów); progi (spór pozycji 100 m, tolerancja kontroli ±1 min, dopasowanie przybliżone 150 s) |
 | **wydawca** `brand.json` | instancja (14-200.pl) | nazwa, adres WWW, kontakt; licencja opracowania (identyfikator, nazwa, adres) — jedno miejsce, bez wartości w kodzie; `official: false` → dopisek „zestawienie nieoficjalne” w `feed_info.txt`, portalu i nagłówkach; tekst atrybucji przewoźnika; kontakt w `User-Agent`; wygląd portalu (tytuł, barwy, logo, odnośniki) |
 | **instancja** `instance.json` | instancja (14-200.pl) | adres publiczny; wydawca; lista przewoźników; przewoźnik domyślny dla ścieżek bez prefiksu (zgodność); katalogi czterech klas danych (10.4); włączone nakładki (SIRI-Lite, NeTEx); data wyłączenia ścieżek wycofywanych (`Sunset`); adres i port nasłuchu |
 
-Zmienne środowiskowe: `ZTM_CONFIG` (ścieżka do `instance.json`) i `ZTM_ADMIN_TOKEN` (sekret;
+Zmienne środowiskowe: `GTFS_CONFIG` (ścieżka do `instance.json`) i `GTFS_ADMIN_TOKEN` (sekret;
 bez niego ścieżki administracyjne odpowiadają 403). Konfiguracja jest walidowana schematem
 przy starcie; błąd konfiguracji zatrzymuje proces z komunikatem, a nie przechodzi na wartości
 domyślne.
@@ -1095,38 +1095,38 @@ konkretnych hostach — opisuje `docs/uruchomienie.md` (krok 15).
 ### 13.5. Metryki i alarmy
 
 Jeden cel zbierania na instancję: pobieracze i zadanie nocne zapisują swój stan w plikach,
-a serwer wystawia wszystko pod `metrics`. Nazwy: prefiks `ztm_`, etykieta `operator`, liczniki
+a serwer wystawia wszystko pod `metrics`. Nazwy: prefiks `gtfs_`, etykieta `operator`, liczniki
 z sufiksem `_total`, jednostki podstawowe (sekundy, bajty, ułamek).
 
 | Metryka | Etykiety | Znaczenie |
 | --- | --- | --- |
-| `ztm_build_info` | `operator`, `feed_version`, `publisher` | stała 1 |
-| `ztm_release_info` | `operator`, `release` | stała 1 — bieżące wydanie |
-| `ztm_gate_passed` | `operator` | 1 — ostatnia budowa przeszła bramkę, 0 — odrzucona |
-| `ztm_gate_findings` | `operator`, `severity` | błędy i ostrzeżenia ostatniej budowy |
-| `ztm_build_age_seconds` | `operator` | czas od końca ostatniej budowy, z dowolnym wynikiem |
-| `ztm_snapshot_age_seconds` | `operator` | czas od ostatniego udanego pobrania strumienia |
-| `ztm_source_requests_total` | `operator`, `source`, `result` | zapytania pobieraczy: `ok`, `error`, `timeout` |
-| `ztm_raw_archive_bytes`, `ztm_raw_archive_last_write_age_seconds` | `operator`, `source` | archiwum surowe |
-| `ztm_vehicles` | `operator`, `state` | pojazdy w kanałach: `bound`, `unbound` |
-| `ztm_binding_vehicles` | `operator`, `level` | poziom wiązania: `1`, `2`, `3`, `none` |
-| `ztm_binding_conflicts_total` | `operator` | dwa pojazdy na jednym wykonaniu kursu |
-| `ztm_calendar_mismatch` | `operator` | 1 — typ dnia przewoźnika inny niż w wydaniu dla doby bieżącej |
-| `ztm_delay_seconds` | `operator`, `stat` | odchyłka floty: `median`, `p90`, `min`, `max` |
-| `ztm_punctuality_ratio` | `operator` | udział punktualnych przejazdów ostatniej zamkniętej doby |
-| `ztm_errors_total` | `component`, `kind` | każdy przechwycony błąd (NF5) |
+| `gtfs_build_info` | `operator`, `feed_version`, `publisher` | stała 1 |
+| `gtfs_release_info` | `operator`, `release` | stała 1 — bieżące wydanie |
+| `gtfs_gate_passed` | `operator` | 1 — ostatnia budowa przeszła bramkę, 0 — odrzucona |
+| `gtfs_gate_findings` | `operator`, `severity` | błędy i ostrzeżenia ostatniej budowy |
+| `gtfs_build_age_seconds` | `operator` | czas od końca ostatniej budowy, z dowolnym wynikiem |
+| `gtfs_snapshot_age_seconds` | `operator` | czas od ostatniego udanego pobrania strumienia |
+| `gtfs_source_requests_total` | `operator`, `source`, `result` | zapytania pobieraczy: `ok`, `error`, `timeout` |
+| `gtfs_raw_archive_bytes`, `gtfs_raw_archive_last_write_age_seconds` | `operator`, `source` | archiwum surowe |
+| `gtfs_vehicles` | `operator`, `state` | pojazdy w kanałach: `bound`, `unbound` |
+| `gtfs_binding_vehicles` | `operator`, `level` | poziom wiązania: `1`, `2`, `3`, `none` |
+| `gtfs_binding_conflicts_total` | `operator` | dwa pojazdy na jednym wykonaniu kursu |
+| `gtfs_calendar_mismatch` | `operator` | 1 — typ dnia przewoźnika inny niż w wydaniu dla doby bieżącej |
+| `gtfs_delay_seconds` | `operator`, `stat` | odchyłka floty: `median`, `p90`, `min`, `max` |
+| `gtfs_punctuality_ratio` | `operator` | udział punktualnych przejazdów ostatniej zamkniętej doby |
+| `gtfs_errors_total` | `component`, `kind` | każdy przechwycony błąd (NF5) |
 
 | Alarm | Warunek |
 | --- | --- |
-| źródło milczy | `ztm_snapshot_age_seconds` > 120 przez 5 min w godzinach kursowania z profilu |
-| archiwum surowe stoi | `ztm_raw_archive_last_write_age_seconds` > 300 w godzinach kursowania |
-| bramka odrzuciła paczkę | `ztm_gate_passed == 0` |
-| budowa nie przeszła | `ztm_build_age_seconds` > 26 h |
+| źródło milczy | `gtfs_snapshot_age_seconds` > 120 przez 5 min w godzinach kursowania z profilu |
+| archiwum surowe stoi | `gtfs_raw_archive_last_write_age_seconds` > 300 w godzinach kursowania |
+| bramka odrzuciła paczkę | `gtfs_gate_passed == 0` |
+| budowa nie przeszła | `gtfs_build_age_seconds` > 26 h |
 | wiązanie przybliżone | poziom 3 > 20% pojazdów przez 15 min |
-| kalendarz niezgodny | `ztm_calendar_mismatch == 1` |
-| błędy przetwarzania | wzrost `ztm_errors_total` |
+| kalendarz niezgodny | `gtfs_calendar_mismatch == 1` |
+| błędy przetwarzania | wzrost `gtfs_errors_total` |
 
-Przeniesienie reguł i paneli z nazw `zkm_*` na `ztm_*` jest częścią przełączenia (krok 15);
+Przeniesienie reguł i paneli z nazw `zkm_*` na `gtfs_*` jest częścią przełączenia (krok 15);
 dotychczasowe panele używają 11 z 30 rodzin metryk.
 
 ### 13.6. Przełączenie — warunki
@@ -1200,7 +1200,7 @@ Kryteria sprawdza się **bez sieci**, na danych z archiwum, poleceniem wskazanym
 | 6 | **Budowa** — składanie kursów według 7.2, kalendarz, pliki GTFS, przebiegi z rejestru, raport budowy | 345 kursów (R 202, S 89, N 54), każdy zgodny co do słupka ze swoim wariantem, `3_4_0` z 20 kursami i `3_5_0` z 9; zbiór `trip_id` **identyczny** jak w wydaniu `2026-09-01-74ef2fe432` z 14-200.pl, a każda różnica w `stop_times.txt` wobec niego wypisana z przyczyną; `timepoint=0` dokładnie przy słupkach wstawionych i dokładanych (4 + 1); dwie budowy z tych samych wejść — także z inną datą systemową i inną strefą procesu — dają identyczny plik; budowa przechodzi z odciętą siecią; usługa szkolna nie jeździ w dniach bez nauki (71 dni powszednich w oknie) |
 | 7 | **Bramka jakości** — walidator, progi regresji, kontrola zewnętrzna, kolizje kluczy, metryki | paczka referencyjna: 0 błędów; kontrola zewnętrzna: **0 odjazdów urwanych** (5455 ze strony; 5358 zgodnych; 67 o ±1 min; 30 na bliźniaku); paczki celowo zepsute (usunięty kurs, −20% kursów, powtórzony słupek, kolizja kluczy, strona błędu z kodem 200, feed nieważny, istniejąca nazwa wydania z inną treścią) są odrzucane z właściwym powodem i widać to w `/metrics`; po odrzuceniu publiczne pliki wydania są bajt w bajt te same co przed budową |
 | 8 | **Wydania i archiwum wydań** | nazwa `<początek ważności>-<skrót>`; ta sama treść nie tworzy nowego wpisu; wydanie niezmienne; skasowanie katalogu wyników nie rusza wydań ani bazy progu regresji (test) |
-| 9 | **Serwer: rdzeń i czas rzeczywisty** — paczka, wydania, kanały GTFS-RT z migawki pobieracza, wiązanie, archiwum RT, dziennik obserwacji, punktualność | serwer nie otwiera połączeń do źródeł (test); każdy `trip_id` w `trip-updates` istnieje w bieżącym wydaniu (100%) i każdy `TripUpdate` ma co najmniej jeden `StopTimeUpdate`; kanały dekoduje niezależny dekoder z `gtfs-realtime.proto`; poziom wiązania w metryce i w archiwum RT; przypadki z 6.7 (kurs po północy, powtórzony numer zadania, dwa pojazdy na jednym kursie, remis na poziomie 3) mają testy, a na archiwum strumienia z 7–8.12 liczba wiązań na każdym poziomie jest podana; pojazd znika 120 s po swoim odczycie, a przy zatrzymanym pobieraczu kanały pustoszeją w ≤ 120 s i rośnie `ztm_snapshot_age_seconds` |
+| 9 | **Serwer: rdzeń i czas rzeczywisty** — paczka, wydania, kanały GTFS-RT z migawki pobieracza, wiązanie, archiwum RT, dziennik obserwacji, punktualność | serwer nie otwiera połączeń do źródeł (test); każdy `trip_id` w `trip-updates` istnieje w bieżącym wydaniu (100%) i każdy `TripUpdate` ma co najmniej jeden `StopTimeUpdate`; kanały dekoduje niezależny dekoder z `gtfs-realtime.proto`; poziom wiązania w metryce i w archiwum RT; przypadki z 6.7 (kurs po północy, powtórzony numer zadania, dwa pojazdy na jednym kursie, remis na poziomie 3) mają testy, a na archiwum strumienia z 7–8.12 liczba wiązań na każdym poziomie jest podana; pojazd znika 120 s po swoim odczycie, a przy zatrzymanym pobieraczu kanały pustoszeją w ≤ 120 s i rośnie `gtfs_snapshot_age_seconds` |
 | 10 | **Nakładki** — SIRI-Lite, NeTEx, TIDES, GeoJSON, własne API, OpenAPI, portal danych | wyłączenie SIRI-Lite i NeTEx nie zmienia rdzenia (identyczna paczka i kanały); NeTEx i TIDES zamkniętych dni powstają w budowie i są odtwarzalne co do bajtu; `openapi.yaml` parsuje się w teście i `/docs` pokazuje wszystkie ścieżki; własne API nie zawiera niczego, co da się wyprowadzić z GTFS, poza widokiem `v1/vehicles` (N13), który test porównuje z kanałami pole po polu; NeTEx bez odwołań do obiektów niezdefiniowanych |
 | 11 | **Zgodność adresów** — warstwa zgodności dla ścieżek dotychczasowej produkcji | każda ścieżka z dotychczasowego `openapi.yaml` i każdy alias z 9.4 odpowiada zgodnie z tabelą (lista w teście): ścieżka 1.0.0 tak samo jak dotąd, ścieżka wycofywana z `Deprecation`, `Sunset` i `Link` do następcy, ścieżka wycofana — 410 z `Link`, alias — 308; strona `/komunikacja/` z `main` 14-200.pl działa na instancji bez zmian |
 | 12 | **Dziennik obserwacji → migawka kursów** — uzgadniacz czyta dziennik i proponuje brygady i numery kursów; przebiegi pod uzgadniaczem; raport niezgodności | bez `--apply` uzgadniacz nie zmienia plików; propozycja brygady tylko po progu (8.4), sprzeczność → `tylko-człowiek`; po zapisie każdy kurs z potwierdzoną brygadą ma ją w `block_id`, a paczka dalej jest deterministyczna; zmiana wycinka OSM daje raport różnic, a nie nową geometrię |
@@ -1223,7 +1223,7 @@ Kolejność, która jest celowa:
 
 ### 15.1. Noc z 8 na 9.12.2026 — co ma być rano
 
-- **Kroki 1–11 i 13** zaimplementowane w ztm-gtfs, z testami, odebrane na danych z archiwum
+- **Kroki 1–11 i 13** zaimplementowane w zkm-ilawa-gtfs, z testami, odebrane na danych z archiwum
   na `canopus` (liczby i polecenia w issue „Stan wdrożenia”).
 - **Krok 12** zaimplementowany i przeliczony na archiwum z 7–8.12 (dwie doby typu `R`) —
   liczba kursów, które przeszły próg pewności, wynika z danych i tak zostanie podana.
@@ -1235,7 +1235,7 @@ Kolejność, która jest celowa:
   na blade'y — bez zmian na hostach. Uzgodnienie z Idmonem dopiero na polecenie Marcina.
 - **Kroki 16–17** nie są w zakresie nocy.
 - Bez PR-ów i bez wypychania gałęzi przed akceptacją podglądu; po akceptacji — jedna gałąź
-  i jeden PR w ztm-gtfs oraz jeden w 14-200.pl. Merge należy do Marcina.
+  i jeden PR w zkm-ilawa-gtfs oraz jeden w 14-200.pl. Merge należy do Marcina.
 - Odchylenia od specyfikacji (sekcja 0) — jako lista pytań w issue, nie jako zmiany kodu
   wbrew regule.
 
@@ -1313,6 +1313,7 @@ Kolumna „skąd”: numer wersji dokumentu w 14-200.pl albo 1.0.0 dla decyzji n
 | 8.12.2026 | 1.0.0 | wiązanie: usługa aktywna na każdym poziomie, poziom 3 tylko jednoznaczny, doba według bliższego startu, jedno wykonanie — jeden pojazd | błędy pierwszej implementacji: kursy po północy, brak sprawdzenia usługi, punktacja remisów |
 | 8.12.2026 | 1.0.0 | jeden pobieracz systemu tablic także dla rejestrów i odjazdów | zasada 9 dosłownie: jeden pytający na źródło |
 | 8.12.2026 | 1.0.0 | nazwa wydania ze skrótu gotowej paczki, zakaz nadpisania, ważność feedu w bramce | nadpisane wydanie `2026-09-01-62b38ce967` |
+| 29.12.2026 | 1.0.0 | nazwa projektu `zkm-ilawa-gtfs` zamiast `ztm-gtfs`, polecenie `zkm`; metryki `gtfs_*`, zmienne `GTFS_*`; reguły bez zmian | decyzja Marcina o nazwie; „ZTM” to skrót z innych miast. Przedrostki w kodzie zostają neutralne (zasada 13), a `zkm_*` ma już pierwsza implementacja |
 
 ## 18. Historia wersji
 
@@ -1385,18 +1386,18 @@ z oceną. **N** = nowe w 1.0.0, do świadomej akceptacji.
 | próg pewności brygady: dwie doby tego samego typu dnia, zero sprzeczności | 8.4 |
 | „ostateczny test: wynik procesu powinien pokrywać się z rozkładem na stronie” | 10.1 |
 | każdy słupek pokazywany osobno, odjazdy niezależnie od strony | 3 |
-| podział: ztm-gtfs (white-label) / 14-200.pl (MOTIS, strona, instancja z marką) | 2 |
+| podział: zkm-ilawa-gtfs (white-label) / 14-200.pl (MOTIS, strona, instancja z marką) | 2 |
 
 ### Nowe w 1.0.0 — do świadomej akceptacji
 
 | # | Co | Dlaczego |
 | --- | --- | --- |
 | N1 | Sekcja 0: dokument zmienia tylko Marcin; odchylenie to pytanie w issue | 5.0.0 → 7.3.1 bez decyzji Marcina |
-| N2 | Nazwy neutralne dla białej marki: `operator_trip_id` zamiast `zkm_course_id`, metryki `ztm_*` z etykietą `operator`, sufiksem `_total` i jednostkami podstawowymi zamiast `zkm_*`, zmienne środowiskowe `ZTM_*` | produkt nie zna nazw przewoźników; reguły alertów i panele w `infrastruktura` trzeba przenieść (13.5) |
+| N2 | Nazwy neutralne dla białej marki: `operator_trip_id` zamiast `zkm_course_id`, metryki `gtfs_*` z etykietą `operator`, sufiksem `_total` i jednostkami podstawowymi zamiast `zkm_*`, zmienne środowiskowe `GTFS_*` | produkt nie zna nazw przewoźników; reguły alertów i panele w `infrastruktura` trzeba przenieść (13.5) |
 | N3 | Serwer nie odpytuje źródła; RT z atomowej migawki pobieracza | jeden pytający, stałe obciążenie źródła |
-| N4 | Profile przewoźników z rejestrami w ztm-gtfs, nie w instancji | dane przewoźnika, nie wydawcy; zmiana rejestru nie buduje strony na Vercelu |
+| N4 | Profile przewoźników z rejestrami w zkm-ilawa-gtfs, nie w instancji | dane przewoźnika, nie wydawcy; zmiana rejestru nie buduje strony na Vercelu |
 | N5 | Kod, nazwy plików i zmienne po angielsku; dokumentacja, raporty i teksty dla ludzi po polsku | słownik standardów (GTFS, SIRI, NeTEx) jest angielski — tłumaczenie `kurs`/`trip` w dwie strony rodziło pomyłki |
-| N6 | MOTIS bierze rozkład i kanał RT wyłącznie z instancji ztm-gtfs; brak zapasowego pliku w 14-200.pl | jedna paczka = jedne `trip_id` w rozkładzie i w RT |
+| N6 | MOTIS bierze rozkład i kanał RT wyłącznie z instancji zkm-ilawa-gtfs; brak zapasowego pliku w 14-200.pl | jedna paczka = jedne `trip_id` w rozkładzie i w RT |
 | N7 | Kontrola zewnętrzna jest warunkiem bramki: urwany odjazd blokuje wydanie | „ostateczny test” Marcina; parser gubiący co trzeci odjazd przechodził własny raport pokrycia |
 | N8 | Kolizja kluczy kursów blokuje wydanie | założenie o braku kursów bisowych ma mieć skutek w pliku, nie tylko w tekście |
 | N9 | `feed_info.txt` i `attributions.txt`: wydawca jako producent opracowania, przewoźnik jako operator; dopisek „zestawienie nieoficjalne” z konfiguracji wydawcy | standardowy sposób rozdzielenia wydawcy i przewoźnika w GTFS |

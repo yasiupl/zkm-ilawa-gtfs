@@ -242,8 +242,8 @@ export function makeData(dataRoot, { registers, profile, slug = SLUG, withReleas
   write(path.join(raw, 'stan', 'pobieracz-epasazer.json'), JSON.stringify({
     updated_ms: NOW_MS - 2000,
     families: [
-      { name: 'ztm_source_requests_total', help: 'Zapytania pobieraczy', type: 'counter', samples: [{ labels: { source: 'epasazer', result: 'ok' }, value: 41 }, { labels: { source: 'epasazer', result: 'timeout' }, value: 2 }] },
-      { name: 'ztm_errors_total', help: 'Przechwycone błędy przetwarzania', type: 'counter', samples: [{ labels: { component: 'pobieracz', kind: 'fetch' }, value: 2 }] },
+      { name: 'gtfs_source_requests_total', help: 'Zapytania pobieraczy', type: 'counter', samples: [{ labels: { source: 'epasazer', result: 'ok' }, value: 41 }, { labels: { source: 'epasazer', result: 'timeout' }, value: 2 }] },
+      { name: 'gtfs_errors_total', help: 'Przechwycone błędy przetwarzania', type: 'counter', samples: [{ labels: { component: 'pobieracz', kind: 'fetch' }, value: 2 }] },
     ],
   }));
   write(path.join(raw, 'migawka.json'), JSON.stringify(fixtureSnapshot(registers, slug)));
@@ -262,7 +262,7 @@ export function makeData(dataRoot, { registers, profile, slug = SLUG, withReleas
  * @param {string} [o.releasesRoot]  inny katalog wydań (np. dowiązanie do archiwum referencyjnego)
  */
 export function makeInstance({ brand = EXAMPLE_BRAND, modules = { siri: true, netex: true }, dataRoot = null, withRelease = true, extraOperator = false, port = 18742, sunset = '2027-06-30', releasesRoot = null } = {}) {
-  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'ztm-serwer-'));
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'gtfs-serwer-'));
   makeOperators(path.join(root, 'operators'), { extraOperator });
   write(path.join(root, 'brand.json'), JSON.stringify(brand, null, 2));
   const data = dataRoot ?? path.join(root, 'dane');

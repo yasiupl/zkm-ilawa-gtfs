@@ -1,4 +1,4 @@
-// Metryki w formacie ekspozycji Prometheusa (13.5): prefiks `ztm_`, etykieta `operator`,
+// Metryki w formacie ekspozycji Prometheusa (13.5): prefiks `gtfs_`, etykieta `operator`,
 // liczniki z sufiksem `_total`, jednostki podstawowe.
 //
 // Procesy inne niż serwer (pobieracze, zadanie nocne) zapisują swój stan do pliku
@@ -76,7 +76,7 @@ export class Registry {
   }
 }
 
-/** Wspólny rejestr procesu — tu trafia m.in. `ztm_errors_total` (NF5). */
+/** Wspólny rejestr procesu — tu trafia m.in. `gtfs_errors_total` (NF5). */
 export const processRegistry = new Registry();
 
 /** Plik stanu procesu dla serwera: rodziny metryk + pola opisowe. */

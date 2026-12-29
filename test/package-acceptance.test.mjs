@@ -1,8 +1,8 @@
-// Odbiór kroków 6–8 na kopii archiwum (ZTM_TEST_DATA): pełna budowa z prawdziwym składaniem
+// Odbiór kroków 6–8 na kopii archiwum (GTFS_TEST_DATA): pełna budowa z prawdziwym składaniem
 // i kontrolą zewnętrzną, wydania przejęte z 14-200.pl jako baza regresji. Bez sieci.
 //
 // Ręcznie (te same kroki poleceniami):
-//   ZTM_TEST_DATA=… node --test test/package-acceptance.test.mjs
+//   GTFS_TEST_DATA=… node --test test/package-acceptance.test.mjs
 // Liczby z pomiaru wypisuje `t.diagnostic` (widać je w wyniku testu).
 //
 // Kryteria zależne od składania (SKŁADANIE: timepoint=0 przy 4 wstawionych + 1 dołożonym słupku,
@@ -24,14 +24,14 @@ import { sha256 } from '../src/lib/hash.mjs';
 import { createLogger } from '../src/lib/log.mjs';
 import { tmpDir } from './fixtures/package/synthetic.mjs';
 
-// Ścieżka bezwzględna: instancja w katalogu tymczasowym liczy ścieżki względne od siebie (np. ZTM_TEST_DATA=../dane-testowe).
-const DATA = process.env.ZTM_TEST_DATA ? path.resolve(process.env.ZTM_TEST_DATA) : null;
+// Ścieżka bezwzględna: instancja w katalogu tymczasowym liczy ścieżki względne od siebie (np. GTFS_TEST_DATA=../dane-testowe).
+const DATA = process.env.GTFS_TEST_DATA ? path.resolve(process.env.GTFS_TEST_DATA) : null;
 const SLUG = 'zkm-ilawa';
 const DAY = '2026-12-08';
 const TODAY = '2026-12-09';
 const REF = '2026-09-01-74ef2fe432';
 const has = (rel) => fs.existsSync(path.join(REPO_ROOT, rel));
-const skip = !DATA ? 'brak ZTM_TEST_DATA'
+const skip = !DATA ? 'brak GTFS_TEST_DATA'
   : !has('src/build/assemble.mjs') ? 'brak src/build/assemble.mjs (SKŁADANIE)'
     : !has('src/gate/external-control.mjs') ? 'brak src/gate/external-control.mjs (SKŁADANIE)' : false;
 const quiet = createLogger('odbior', { quiet: true, sink: () => {} });
@@ -40,7 +40,7 @@ let env = null;
 
 /** Instancja: kopia archiwum surowego (tylko odczyt), wydania przejęte z 14-200.pl, reszta w katalogu tymczasowym. */
 function instance() {
-  const dir = tmpDir('ztm-odbior-');
+  const dir = tmpDir('gtfs-odbior-');
   fs.copyFileSync(path.join(REPO_ROOT, 'examples', 'przyklad', 'brand.json'), path.join(dir, 'brand.json'));
   fs.writeFileSync(path.join(dir, 'instance.json'), JSON.stringify({
     public_url: 'http://localhost:8742',
@@ -138,8 +138,8 @@ test('odbiór kroku 7: walidator 0 błędów, NeTEx bez odwołań niezdefiniowan
 test('odbiór kroku 6: dwie budowy z tych samych wejść — także w innej strefie procesu — dają identyczną paczkę', { skip }, () => {
   const sha = env.report.package.sha256;
   const child = (tz) => {
-    const p = spawnSync(process.execPath, [path.join(REPO_ROOT, 'bin', 'ztm.mjs'), 'budowa', '--day', DAY, '--today', TODAY, '--no-publish'], {
-      env: { ...process.env, TZ: tz, ZTM_CONFIG: env.file },
+    const p = spawnSync(process.execPath, [path.join(REPO_ROOT, 'bin', 'zkm.mjs'), 'budowa', '--day', DAY, '--today', TODAY, '--no-publish'], {
+      env: { ...process.env, TZ: tz, GTFS_CONFIG: env.file },
       stdio: ['ignore', 'pipe', 'ignore'],
     });
     // 0 — przeszła bramkę, 3 — odrzucona; paczka powstaje w obu przypadkach.

@@ -11,10 +11,10 @@ import { emptySnapshot } from '../src/archive/snapshot.mjs';
 
 const TZ = 'Europe/Warsaw';
 const kindOf = (p) => (p === 'moving_vehicles/1' ? 'vehicles' : p === 'msgs/1' ? 'messages' : null);
-const DATA = process.env.ZTM_TEST_DATA;
+const DATA = process.env.GTFS_TEST_DATA;
 
 test('migawka z ogona doby: pełna treść, bezZmian, błąd i niedokończony wiersz', async () => {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ztm-follow-'));
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'gtfs-follow-'));
   const file = path.join(dir, '2026-12-08.jsonl');
   const now = Date.parse('2026-12-08T15:00:00Z');
   const f = createFollower({ dir, tz: TZ, kindOf });
@@ -32,7 +32,7 @@ test('migawka z ogona doby: pełna treść, bezZmian, błąd i niedokończony wi
   assert.deepEqual(snap.messages.body, ['k']);
 });
 
-test('stare archiwum 8.12: bezZmian z 7.12 rozwinięte, pozycje i komunikaty w migawce', { skip: !DATA && 'brak ZTM_TEST_DATA' }, async () => {
+test('stare archiwum 8.12: bezZmian z 7.12 rozwinięte, pozycje i komunikaty w migawce', { skip: !DATA && 'brak GTFS_TEST_DATA' }, async () => {
   const dir = path.join(DATA, 'surowe/zkm-ilawa/surowe-zywe');
   const f = createFollower({ dir, tz: TZ, kindOf, aliases: { ilsip: 'epasazer' } });
   const snap = emptySnapshot('zkm-ilawa');
@@ -46,7 +46,7 @@ test('stare archiwum 8.12: bezZmian z 7.12 rozwinięte, pozycje i komunikaty w m
 });
 
 test('stary zapis błędu {blad, tresc} to nieudana próba, nie świeża treść w migawce', async () => {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ztm-follow-'));
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'gtfs-follow-'));
   const file = path.join(dir, '2026-12-08.jsonl');
   const now = Date.parse('2026-12-08T15:00:00Z');
   const f = createFollower({ dir, tz: TZ, kindOf });

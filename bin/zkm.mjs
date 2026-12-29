@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Jeden program, kilka poleceń — jeden obraz, różne procesy (SPEC 13.1).
-// Konfiguracja wyłącznie z ZTM_CONFIG (ścieżka do instance.json) i ZTM_ADMIN_TOKEN.
+// Konfiguracja wyłącznie z GTFS_CONFIG (ścieżka do instance.json) i GTFS_ADMIN_TOKEN.
 import { loadInstance, ConfigError } from '../src/config.mjs';
 import { createLogger } from '../src/lib/log.mjs';
 
@@ -19,7 +19,7 @@ const COMMANDS = {
 
 function usage() {
   const lines = Object.entries(COMMANDS).map(([k, [, d]]) => `  ${k.padEnd(16)} ${d}`);
-  process.stderr.write(`Użycie: ZTM_CONFIG=instance.json ztm <polecenie> [opcje]\n\n${lines.join('\n')}\n`);
+  process.stderr.write(`Użycie: GTFS_CONFIG=instance.json zkm <polecenie> [opcje]\n\n${lines.join('\n')}\n`);
 }
 
 const [cmd, ...args] = process.argv.slice(2);

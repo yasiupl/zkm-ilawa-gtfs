@@ -15,7 +15,7 @@ const registers = loadRegisters(path.join(F, 'operators/test-op/registers'));
 const stops = effectiveStops(registers);
 const oldExtract = readOsmExtract(path.join(F, 'osm-old.osm'));
 const newExtract = readOsmExtract(path.join(F, 'osm-new.osm'));
-const compare = (extract) => compareShapes({ registers, stops, extract, today: '2026-12-09', programVersion: 'ztm-gtfs/test' });
+const compare = (extract) => compareShapes({ registers, stops, extract, today: '2026-12-09', programVersion: 'zkm-ilawa-gtfs/test' });
 
 test('wycinek: odcisk z treści pliku (skrót, data stanu mapy), JSON z Overpassa i XML', () => {
   assert.equal(oldExtract.format, 'osm-xml');
@@ -27,7 +27,7 @@ test('wycinek: odcisk z treści pliku (skrót, data stanu mapy), JSON z Overpass
   // Pierwsza implementacja zapisywała 16 znaków skrótu — to ten sam wycinek.
   assert.ok(sameExtract({ osm_extract: { sha256: oldExtract.fingerprint.sha256.slice(0, 16) } }, oldExtract));
 
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ztm-osm-'));
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'gtfs-osm-'));
   const file = path.join(dir, 'wycinek.json');
   fs.writeFileSync(file, JSON.stringify({ osm3s: { timestamp_osm_base: '2026-12-07T22:57:30Z' }, elements: [
     { type: 'node', id: 1, lat: 50.0001, lon: 20.0005, tags: { highway: 'bus_stop', ref: '00101' } },

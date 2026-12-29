@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<osm version="0.6" generator="ztm-gtfs fikstura">
+<osm version="0.6" generator="zkm-ilawa-gtfs fikstura">
   <meta osm_base="2026-12-01T00:00:00Z"/>
   <node id="1000" lat="50" lon="20"/>
   <node id="1001" lat="50" lon="20.003"/>

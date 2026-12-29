@@ -1,13 +1,13 @@
 // Uzgadniacz (SPEC 8.4, 8.5, 8.2, 8.1; CONTRACTS 3): jedyny program, który proponuje zmiany
 // rejestrów. Dwa kroki:
 //
-//   ztm uzgadniacz [--operator <slug>] [--osm <wycinek> [--osm-date RRRR-MM-DD]]
+//   uzgadniacz [--operator <slug>] [--osm <wycinek> [--osm-date RRRR-MM-DD]]
 //                  [--observations <katalog>] [--registers <katalog>] [--from RRRR-MM-DD] [--to RRRR-MM-DD] [--no-gps]
 //     propozycje — tam, gdzie leży archiwum: czyta archiwum surowe (A, tylko odczyt), dzienniki
 //     obserwacji (C), rejestry i wycinek OSM; pisze wyłącznie `<out>/<slug>/reports/proposals.json`
 //     i `reconciliation.json`. Żaden plik rejestru się nie zmienia.
 //
-//   ztm uzgadniacz --apply <propozycje.json> --registers <katalog>
+//   uzgadniacz --apply <propozycje.json> --registers <katalog>
 //                  [--confidence wysoka[,niska]] [--only <id>[,<id>…]] [--dry-run]
 //     naniesienie — na rejestry w kopii roboczej repozytorium; zmiana wchodzi commitem.
 //

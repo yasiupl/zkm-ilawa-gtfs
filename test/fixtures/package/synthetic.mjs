@@ -88,7 +88,7 @@ export function stubExternalControl(departures, { unrecognized = [] } = {}) {
   };
 }
 
-export const tmpDir = (prefix = 'ztm-package-') => fs.mkdtempSync(path.join(os.tmpdir(), prefix));
+export const tmpDir = (prefix = 'gtfs-package-') => fs.mkdtempSync(path.join(os.tmpdir(), prefix));
 
 /** Instancja w katalogu tymczasowym: marka przykładowa, profil z repozytorium, cztery klasy danych. */
 export function makeInstance(dir, { netex = true } = {}) {

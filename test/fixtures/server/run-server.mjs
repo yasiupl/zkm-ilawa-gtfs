@@ -1,7 +1,7 @@
 // Serwer w procesie potomnym (test bez połączeń wychodzących i zatrzymania sygnałem).
 // Każda próba połączenia wychodzącego albo zapytania DNS jest zapisywana na stderr jako
 // `NETWORK-ATTEMPT …` i kończy się błędem — test sprawdza, że nie było żadnej.
-// Zmienne: ZTM_CONFIG (instancja), ZTM_TEST_NOW_MS (zegar stały), ZTM_TEST_DEPS=stub|real.
+// Zmienne: GTFS_CONFIG (instancja), GTFS_TEST_NOW_MS (zegar stały), GTFS_TEST_DEPS=stub|real.
 import net from 'node:net';
 import dns from 'node:dns';
 import { loadInstance } from '../../../src/config.mjs';
@@ -29,11 +29,11 @@ for (const name of ['resolve', 'resolve4', 'resolve6']) dns[name] = (h) => attem
 dns.promises.lookup = async (h) => attempt('dns.promises.lookup', h);
 globalThis.fetch = async (u) => attempt('fetch', String(u));
 
-const cfg = loadInstance(process.env.ZTM_CONFIG);
+const cfg = loadInstance(process.env.GTFS_CONFIG);
 const log = createLogger('serwer');
 let deps = null;
-if (process.env.ZTM_TEST_DEPS === 'stub') deps = await (await import('./stub-engine.mjs')).stubDeps();
-const nowMs = Number(process.env.ZTM_TEST_NOW_MS) || null;
+if (process.env.GTFS_TEST_DEPS === 'stub') deps = await (await import('./stub-engine.mjs')).stubDeps();
+const nowMs = Number(process.env.GTFS_TEST_NOW_MS) || null;
 const { main } = await import('../../../src/server/index.mjs');
 const code = await main([], { cfg, log, deps, listen: { host: '127.0.0.1', port: 0 }, clock: nowMs ? { now: () => nowMs } : null });
 process.exit(code);

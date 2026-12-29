@@ -12,7 +12,7 @@ import { carrierCalendar, departuresDateOf, streamDayTypeObservations } from '..
 import { epasazerUrl } from '../src/adapters/epasazer/fetch.mjs';
 
 const profile = loadOperator('zkm-ilawa');
-const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'ztm-kalendarz-'));
+const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'gtfs-kalendarz-'));
 const fixture = (name) => JSON.parse(fs.readFileSync(new URL(`./fixtures/sources/${name}`, import.meta.url), 'utf8'));
 const dd = fixture('departures_date.json');
 const entry = (type, stop = '08202') => ({ ...dd['2026-12-12'][0], stop_point_id: stop, day_type_id: type });

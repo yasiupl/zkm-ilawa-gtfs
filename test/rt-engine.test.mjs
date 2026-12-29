@@ -162,19 +162,19 @@ test('metryki RT: poziom wiązania, pojazdy, konflikty, kalendarz, odchyłka, pu
   assert.equal(st.calendar_mismatch, 0);
   assert.equal(st.conflicts_total, 0);
   const text = registry.render();
-  assert.match(text, /ztm_binding_vehicles\{level="2",operator="zkm-ilawa"\} 1/);
-  assert.match(text, /ztm_vehicles\{operator="zkm-ilawa",state="unbound"\} 1/);
-  assert.match(text, /ztm_delay_seconds\{operator="zkm-ilawa",stat="median"\} \d+/);
-  assert.match(text, /ztm_binding_conflicts_total\{operator="zkm-ilawa"\} 0/);
+  assert.match(text, /gtfs_binding_vehicles\{level="2",operator="zkm-ilawa"\} 1/);
+  assert.match(text, /gtfs_vehicles\{operator="zkm-ilawa",state="unbound"\} 1/);
+  assert.match(text, /gtfs_delay_seconds\{operator="zkm-ilawa",stat="median"\} \d+/);
+  assert.match(text, /gtfs_binding_conflicts_total\{operator="zkm-ilawa"\} 0/);
   // Konflikt: drugi pojazd na tym samym wykonaniu.
   const t = now + 5000;
   engine.onSnapshot({ v: 1, operator: SLUG, attempt: { t_ms: t, result: 'ok' }, vehicles: { t_ms: t, sha: 'k', body: [veh({ side: '7', task: '600', read: t - 1000 }), veh({ side: '3', task: 'q', read: t - 2000 })] }, messages: null, last_ok_ms: t }, t);
   assert.equal(engine.stats(t).conflicts_total, 1);
-  assert.match(registry.render(), /ztm_binding_conflicts_total\{operator="zkm-ilawa"\} 1/);
+  assert.match(registry.render(), /gtfs_binding_conflicts_total\{operator="zkm-ilawa"\} 1/);
   // Po zamknięciu doby: udział punktualnych ostatniej zamkniętej doby.
   const closed = runLive(tmp('metrics2'), events, registry);
   closed.stats(at(`${NEXT} 03:07`));
-  assert.match(registry.render(), /ztm_punctuality_ratio\{operator="zkm-ilawa"\} 1/);
+  assert.match(registry.render(), /gtfs_punctuality_ratio\{operator="zkm-ilawa"\} 1/);
 });
 
 test('restart po urwanym zapisie: niepełny ostatni wiersz do .fragment, start bez błędu, archiwum doby jak bez przerwy', () => {

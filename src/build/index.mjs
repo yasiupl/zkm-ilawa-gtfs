@@ -1,6 +1,6 @@
 // Budowa (SPEC 7, 10.1, 13.1): archiwum stron + rejestry → paczka → bramka → wydanie.
 //
-// `ztm budowa [--operator <slug>] [--day RRRR-MM-DD] [--today RRRR-MM-DD] [--no-publish]`
+// `budowa [--operator <slug>] [--day RRRR-MM-DD] [--today RRRR-MM-DD] [--no-publish]`
 //
 // Budowa nie wychodzi do sieci (NF1) — `forbidNetwork` zamienia każdą próbę połączenia w błąd.
 // Czyta rejestry, nigdy ich nie zmienia (F9). Kolejność publikacji (10.1 pkt 5): pliki pochodne
@@ -126,12 +126,12 @@ export function stateOf({ slug, brand, report, endedMs }) {
   const errors = count('error');
   const warnings = count('warning');
   const passed = report.gate ? (report.gate.passed ? 1 : 0) : 0;
-  reg.gauge('ztm_gate_passed', '1 — ostatnia budowa przeszła bramkę, 0 — odrzucona albo przerwana').set(op, passed);
-  const f = reg.gauge('ztm_gate_findings', 'Błędy i ostrzeżenia bramki ostatniej budowy');
+  reg.gauge('gtfs_gate_passed', '1 — ostatnia budowa przeszła bramkę, 0 — odrzucona albo przerwana').set(op, passed);
+  const f = reg.gauge('gtfs_gate_findings', 'Błędy i ostrzeżenia bramki ostatniej budowy');
   f.set({ ...op, severity: 'error' }, errors);
   f.set({ ...op, severity: 'warning' }, warnings);
-  if (report.feed_version) reg.gauge('ztm_build_info', 'Wersja feedu ostatniej budowy (stała 1)').set({ ...op, feed_version: report.feed_version, publisher: brand.name }, 1);
-  if (report.release?.current) reg.gauge('ztm_release_info', 'Bieżące wydanie (stała 1)').set({ ...op, release: report.release.current }, 1);
+  if (report.feed_version) reg.gauge('gtfs_build_info', 'Wersja feedu ostatniej budowy (stała 1)').set({ ...op, feed_version: report.feed_version, publisher: brand.name }, 1);
+  if (report.release?.current) reg.gauge('gtfs_release_info', 'Bieżące wydanie (stała 1)').set({ ...op, release: report.release.current }, 1);
   const families = [...reg.toFamilies(), ...processRegistry.toFamilies()];
   return {
     families,
@@ -338,7 +338,7 @@ function safeCurrent(store, log) {
   }
 }
 
-/** `ztm budowa` — każdy przewoźnik osobno; kod wyjścia najgorszy z wyników. */
+/** `budowa` — każdy przewoźnik osobno; kod wyjścia najgorszy z wyników. */
 export async function main(args, { cfg, log }) {
   let opts;
   try {

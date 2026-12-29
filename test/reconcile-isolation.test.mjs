@@ -44,7 +44,7 @@ test('graf importów uzgadniacza nie sięga do budowy, wydań, bramki, serwera a
 });
 
 test('uzgadniacz nie otwiera plików z archiwum wydań ani plików pochodnych budowy', async () => {
-  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'ztm-uzg-izol-'));
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'gtfs-uzg-izol-'));
   const dirs = { raw: path.join(root, 'surowe'), releases: path.join(root, 'wydania'), rt: path.join(root, 'rt'), out: path.join(root, 'wyniki') };
   for (const d of Object.values(dirs)) fs.mkdirSync(d, { recursive: true });
   // Wyniki budowy obok: gdyby uzgadniacz je czytał, zobaczylibyśmy to w dzienniku otwarć.

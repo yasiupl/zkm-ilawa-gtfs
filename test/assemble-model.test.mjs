@@ -1,8 +1,8 @@
 // Składanie Modelu ze stron Rozkładu7xp (7.2, 7.1; kroki 5–6, część składania) i kontrola
 // zewnętrzna (bramka). Bez danych: Model z kilku zapisanych stron i dopasowanie odjazdów stron
-// słupków na danych syntetycznych. Odbiór (ZTM_TEST_DATA): liczby doby 2026-12-08 (i 12-07),
+// słupków na danych syntetycznych. Odbiór (GTFS_TEST_DATA): liczby doby 2026-12-08 (i 12-07),
 // zbiór kluczy i stop_times wobec wydania referencyjnego, kontrola zewnętrzna.
-//   ZTM_TEST_DATA=… node --test test/assemble-model.test.mjs
+//   GTFS_TEST_DATA=… node --test test/assemble-model.test.mjs
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -106,8 +106,8 @@ test('dopasowanie odjazdów stron słupków: 1:1, ±1 min, dubel strony, bliźni
 });
 
 // --- odbiór na archiwum i wydaniu referencyjnym -----------------------------------------------
-const DATA = process.env.ZTM_TEST_DATA;
-const skip = !DATA && 'brak ZTM_TEST_DATA';
+const DATA = process.env.GTFS_TEST_DATA;
+const skip = !DATA && 'brak GTFS_TEST_DATA';
 const REF_ZIP = () => path.join(path.resolve(DATA), 'wydanie-swieta', '2026-09-01-6c8c69ed15.zip');
 const cache = new Map();
 function dayModel(day) {

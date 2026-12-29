@@ -563,7 +563,7 @@ paths:
       tags: [instance]
       operationId: metrics
       summary: "Metryki (format ekspozycji Prometheusa)"
-      description: "Jeden cel zbierania na instancję: serwer, pobieracze i zadanie nocne. Prefiks ztm_, etykieta operator."
+      description: "Jeden cel zbierania na instancję: serwer, pobieracze i zadanie nocne. Prefiks gtfs_, etykieta operator."
       responses:
         "200":
           description: "Metryki."

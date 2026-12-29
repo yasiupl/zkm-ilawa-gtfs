@@ -20,7 +20,7 @@ import { EXIT_LOCKED, LOCK_FILE, fetchPages, parseArgs } from '../src/fetchers/p
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const BRAND = { user_agent_contact: 'https://example.invalid/kontakt' };
 const base = loadOperator('zkm-ilawa');
-const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'ztm-rozklad-'));
+const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'gtfs-rozklad-'));
 const quiet = { info() {}, warn() {}, error() {}, child() { return quiet; } };
 
 // --- lokalne źródło --------------------------------------------------------------------------

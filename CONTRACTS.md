@@ -1,4 +1,4 @@
-# Kontrakty modułów ztm-gtfs 1.0.0
+# Kontrakty modułów zkm-ilawa-gtfs 1.0.0
 
 Dokument dla implementujących. **Reguły są w `SPEC.md` i tylko tam** — ten plik ustala
 interfejsy między modułami, formaty plików i podział pracy, tak żeby moduły pisane równolegle
@@ -15,14 +15,14 @@ a sprzeczność trafia do pytań (niżej).
   `protobufjs` (niezależny dekoder GTFS-RT) i `yaml` (parsowanie `openapi.yaml`, NF6).
 - Testy: `node --test "test/**/*.test.mjs"`, plik `test/<moduł>-*.test.mjs`. Testy jednostkowe
   na małych fiksturach w `test/fixtures/<moduł>/` (tablice rejestracyjne w fiksturach zastąpione
-  `TEST 00000`). Testy odbiorcze na kopii archiwum czytają `ZTM_TEST_DATA` (sekcja 12)
+  `TEST 00000`). Testy odbiorcze na kopii archiwum czytają `GTFS_TEST_DATA` (sekcja 12)
   i są pomijane (`t.skip`), gdy zmiennej nie ma. Liczby referencyjne — Załącznik C specyfikacji.
 - Biała marka (zasada 13): w `src/` nie ma nazwy ani adresu wydawcy ani przewoźnika (także
   `ilawa`, `ILAWA`, `14-200`, `epasazer.pl`, `rozklad.com` w wartościach). Wszystko z profilu
   i z `brand.json`. Pilnuje tego `test/white-label.test.mjs`.
 - Czas: wyłącznie `src/lib/time.mjs` ze strefą z profilu. Zakaz `Date#getHours()`,
   `new Date(rok, mies, dzień)`, `toLocaleString()` bez `timeZone`.
-- Błędy: `log.error(kind, err)` liczy `ztm_errors_total{component,kind}` (NF5). Żadnego pustego `catch`
+- Błędy: `log.error(kind, err)` liczy `gtfs_errors_total{component,kind}` (NF5). Żadnego pustego `catch`
   bez licznika albo wpisu do raportu.
 - Nic nie kasuje plików w klasach A–C (NF8). Zmiana `.jsonl` → `.jsonl.gz` przy zamknięciu doby
   jest dozwolona (liczba plików ta sama).
@@ -33,7 +33,7 @@ a sprzeczność trafia do pytań (niżej).
 
 | Ścieżka | Właściciel |
 | --- | --- |
-| `bin/ztm.mjs`, `src/config.mjs`, `src/version.mjs`, `src/key.mjs`, `src/lib/{time,hash,atomic,csv,zip,jsonschema,log,metrics,nonet}.mjs`, `src/adapters/http.mjs`, `src/archive/{raw,snapshot}.mjs`, `src/fetchers/follow.mjs`, `schemas/{operator,brand,instance}.schema.json`, `operators/zkm-ilawa/operator.json`, `examples/`, `test/core-*.test.mjs`, `test/white-label.test.mjs` | rdzeń (gotowe) |
+| `bin/zkm.mjs`, `src/config.mjs`, `src/version.mjs`, `src/key.mjs`, `src/lib/{time,hash,atomic,csv,zip,jsonschema,log,metrics,nonet}.mjs`, `src/adapters/http.mjs`, `src/archive/{raw,snapshot}.mjs`, `src/fetchers/follow.mjs`, `schemas/{operator,brand,instance}.schema.json`, `operators/zkm-ilawa/operator.json`, `examples/`, `test/core-*.test.mjs`, `test/white-label.test.mjs` | rdzeń (gotowe) |
 | `src/adapters/epasazer/*`, `src/fetchers/stream.mjs`, `src/carrier-calendar.mjs`, `test/sources-*.test.mjs` | **ŹRÓDŁA** |
 | `src/adapters/rozklad7xp/*`, `src/fetchers/pages.mjs`, `src/build/assemble.mjs`, `src/gate/external-control.mjs`, `test/assemble-*.test.mjs` | **SKŁADANIE** |
 | `src/registers/*`, `schemas/registers/*`, `operators/zkm-ilawa/registers/*`, `src/build/{index,calendar,gtfs,netex,geojson,report}.mjs`, `src/gate/{index,validate,regression}.mjs`, `src/releases/*`, `src/nightly.mjs`, `test/package-*.test.mjs` | **PACZKA** |
@@ -56,7 +56,7 @@ pytanie w `.praca/pytania-<moduł>.md` z proponowaną łatką.
 - `src/key.mjs` — `makeKey({scheme, dayType, line, variantNo, direction, startSecs})`,
   `parseKey(key, {ownVariantRange})`, `qualify(slug, key)`, `localKey`, `netexId(slug, type, id)`,
   `KeyError`.
-- `src/config.mjs` — `loadInstance(file = ZTM_CONFIG)` → `{file, instance, brand, operators:
+- `src/config.mjs` — `loadInstance(file = GTFS_CONFIG)` → `{file, instance, brand, operators:
   Map<slug, profile>, dirs: {raw, releases, rt, out}, operatorsDir}`; `operatorDirs(cfg, slug)` →
   `{raw, releases, rt, out, registers}` (już z `/<slug>`); `loadOperator(slug, dir)`;
   `adminToken()`. Profil ma dodatkowo `tz`, `dayStartSecs`, `dir`, `registersDir`.
@@ -79,8 +79,8 @@ pytanie w `.praca/pytania-<moduł>.md` z proponowaną łatką.
 ## 3. Konfiguracja
 
 Schematy: `schemas/{operator,brand,instance}.schema.json`. Przykład: `examples/przyklad/`.
-Polecenia czytają wyłącznie `ZTM_CONFIG` i `ZTM_ADMIN_TOKEN`. Każde polecenie to moduł
-z `export async function main(args, {cfg, log}) → kod wyjścia` (wywołuje go `bin/ztm.mjs`).
+Polecenia czytają wyłącznie `GTFS_CONFIG` i `GTFS_ADMIN_TOKEN`. Każde polecenie to moduł
+z `export async function main(args, {cfg, log}) → kod wyjścia` (wywołuje go `bin/zkm.mjs`).
 
 | Polecenie | Moduł | Opcje |
 | --- | --- | --- |
@@ -336,13 +336,13 @@ Uzgadniacz czyta dzienniki (klasa C) i archiwum surowe, nigdy wyników budowy (8
 - `status`: `{ ready, publisher, operators: { <slug>: { release, feed_version, snapshot_age_s,
   vehicles, binding_levels, gate } } }` — bez ścieżek na dysku.
 
-## 12. Dane testowe (`ZTM_TEST_DATA`)
+## 12. Dane testowe (`GTFS_TEST_DATA`)
 
 ```
-$ZTM_TEST_DATA/surowe/zkm-ilawa/surowe-rozklad/dni/{2026-12-07,2026-12-08}.jsonl   (tylko do odczytu)
-$ZTM_TEST_DATA/surowe/zkm-ilawa/surowe-rozklad/tresci/…
-$ZTM_TEST_DATA/surowe/zkm-ilawa/surowe-zywe/{2026-12-07.jsonl.gz,2026-12-08.jsonl}
-$ZTM_TEST_DATA/wydania-14-200/{releases.json, releases/*.zip}   (wydanie referencyjne 2026-09-01-74ef2fe432)
+$GTFS_TEST_DATA/surowe/zkm-ilawa/surowe-rozklad/dni/{2026-12-07,2026-12-08}.jsonl   (tylko do odczytu)
+$GTFS_TEST_DATA/surowe/zkm-ilawa/surowe-rozklad/tresci/…
+$GTFS_TEST_DATA/surowe/zkm-ilawa/surowe-zywe/{2026-12-07.jsonl.gz,2026-12-08.jsonl}
+$GTFS_TEST_DATA/wydania-14-200/{releases.json, releases/*.zip}   (wydanie referencyjne 2026-09-01-74ef2fe432)
 ```
 
 Kod pierwszej implementacji (do przeniesienia sprawdzonych algorytmów, nie do kopiowania

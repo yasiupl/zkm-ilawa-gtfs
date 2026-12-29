@@ -12,7 +12,7 @@ const RUNNER = fileURLToPath(new URL('./fixtures/server/run-server.mjs', import.
 
 function startChild(file, env = {}) {
   const child = spawn(process.execPath, [RUNNER], {
-    env: { ...process.env, ZTM_CONFIG: file, ZTM_TEST_NOW_MS: String(NOW_MS), ZTM_ADMIN_TOKEN: ADMIN_TOKEN, ...env },
+    env: { ...process.env, GTFS_CONFIG: file, GTFS_TEST_NOW_MS: String(NOW_MS), GTFS_ADMIN_TOKEN: ADMIN_TOKEN, ...env },
     stdio: ['ignore', 'ignore', 'pipe'],
   });
   let stderr = '';
@@ -52,7 +52,7 @@ const TIME_PATHS = [
 for (const mode of MODES) {
   test(`proces serwera (${mode}): bez połączeń wychodzących, SIGTERM → kod 0, pamięć < 1 GiB`, { timeout: 60000 }, async () => {
     const inst = makeInstance({});
-    const s = startChild(inst.file, { ZTM_TEST_DEPS: mode });
+    const s = startChild(inst.file, { GTFS_TEST_DEPS: mode });
     try {
       const port = await s.port;
       for (const p of PATHS) {
@@ -80,7 +80,7 @@ test('wynik nie zależy od strefy czasowej procesu (UTC i America/New_York)', { 
   const bodies = [];
   for (const TZ of ['UTC', 'America/New_York']) {
     const inst = makeInstance({});
-    const s = startChild(inst.file, { TZ, ZTM_TEST_DEPS: MODES.at(-1) });
+    const s = startChild(inst.file, { TZ, GTFS_TEST_DEPS: MODES.at(-1) });
     try {
       const port = await s.port;
       const out = {};

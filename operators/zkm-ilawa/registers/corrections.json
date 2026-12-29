@@ -1,0 +1,15 @@
+{
+  "corrections": [
+    {
+      "target": "stop",
+      "id": "090-01",
+      "set": {
+        "stop_lat": 53.5897514,
+        "stop_lon": 19.5589893
+      },
+      "reason": "System tablic podaje szerokość 53.88969 zamiast 53.58969 — słupek lądował 33 km na północ od Iławy, w okolicach Zalewa.",
+      "source": "OpenStreetMap, węzeł 11364991398 (to samo dopasowanie co w dane/wspolrzedne.json)",
+      "date": "2026-12-07"
+    }
+  ]
+}

@@ -1,0 +1,23 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "registers/stops.schema.json",
+  "title": "Rejestr przystanków — jeden wiersz stops.csv (SPEC 8.1)",
+  "description": "Kolumny stops.txt i kolumny pochodzenia. Wartości są napisami tak, jak stoją w CSV. Budowa rzutuje wiersz na czyste kolumny GTFS. Rejestr trzyma fakty z pochodzeniem, nie wartości wyliczone (zasada 2) — nieznana kolumna jest błędem.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["stop_id", "stop_code", "stop_name", "stop_lat", "stop_lon", "location_type", "parent_station", "status", "source", "confirmations", "checked_at", "note"],
+  "properties": {
+    "stop_id": { "type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*$", "description": "Numer słupka w postaci kanonicznej z profilu (np. 005-01). Słupki dopasowujemy po numerze, nigdy po nazwie." },
+    "stop_code": { "type": "string" },
+    "stop_name": { "type": "string", "minLength": 1 },
+    "stop_lat": { "type": "string", "pattern": "^-?\\d{1,2}(\\.\\d+)?$", "description": "Każdy słupek ma pozycję — pustej wartości schemat nie dopuszcza." },
+    "stop_lon": { "type": "string", "pattern": "^-?\\d{1,3}(\\.\\d+)?$" },
+    "location_type": { "type": "string", "enum": ["0", "1"] },
+    "parent_station": { "type": "string" },
+    "status": { "type": "string", "enum": ["ok", "sporny"], "description": "sporny — źródła różnią się o więcej niż próg z profilu; pozycja dotychczas publikowana zostaje (7.1)." },
+    "source": { "type": "string", "minLength": 1, "description": "Skąd pochodzi pozycja." },
+    "confirmations": { "type": "string", "pattern": "^\\d+$", "description": "Liczba niezależnych źródeł, które podały tę samą pozycję." },
+    "checked_at": { "type": "string", "format": "date", "description": "Data ostatniego sprawdzenia (nie pomiaru w terenie)." },
+    "note": { "type": "string" }
+  }
+}

@@ -1,0 +1,482 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "operator.schema.json",
+  "title": "Profil przewoźnika (operators/<slug>/operator.json)",
+  "description": "Wszystko, co specyficzne dla przewoźnika: dane do agency.txt, źródła, formaty identyfikatorów, progi. W kodzie nie ma wartości przewoźnika — także domyślnych (SPEC 4.2, 12).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "slug",
+    "agency",
+    "service_day_start",
+    "bbox",
+    "voivodeship",
+    "key",
+    "day_types",
+    "sources",
+    "names",
+    "vehicles",
+    "service_hours",
+    "thresholds",
+    "attribution"
+  ],
+  "properties": {
+    "$schema": {
+      "type": "string"
+    },
+    "slug": {
+      "type": "string",
+      "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
+      "description": "Codespace identyfikatorów i prefiks adresu."
+    },
+    "agency": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "name",
+        "url",
+        "timezone",
+        "lang"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_]+$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1
+        },
+        "full_name": {
+          "type": "string"
+        },
+        "url": {
+          "type": "string",
+          "format": "uri"
+        },
+        "timezone": {
+          "type": "string",
+          "pattern": "^[A-Za-z_]+/[A-Za-z_/]+$"
+        },
+        "lang": {
+          "type": "string",
+          "pattern": "^[a-z]{2}$"
+        },
+        "phone": {
+          "type": "string"
+        }
+      }
+    },
+    "service_day_start": {
+      "type": "string",
+      "pattern": "^\\d{2}:\\d{2}:\\d{2}$",
+      "description": "Początek doby obsługi w czasie lokalnym (6.4)."
+    },
+    "bbox": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "min_lat",
+        "max_lat",
+        "min_lon",
+        "max_lon"
+      ],
+      "properties": {
+        "min_lat": {
+          "type": "number"
+        },
+        "max_lat": {
+          "type": "number"
+        },
+        "min_lon": {
+          "type": "number"
+        },
+        "max_lon": {
+          "type": "number"
+        }
+      }
+    },
+    "voivodeship": {
+      "type": "string",
+      "description": "Województwo — dla ferii zimowych w kalendarzu (8.3)."
+    },
+    "key": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "scheme",
+        "own_variant_range"
+      ],
+      "properties": {
+        "scheme": {
+          "type": "string",
+          "pattern": "^[A-Z][0-9]+$"
+        },
+        "own_variant_range": {
+          "type": "array",
+          "prefixItems": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "integer"
+            }
+          ],
+          "minItems": 2,
+          "maxItems": 2
+        }
+      }
+    },
+    "day_types": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "pattern": "^[A-Za-z0-9]+$"
+      },
+      "minItems": 1,
+      "uniqueItems": true
+    },
+    "sources": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "rozklad7xp": {
+          "$ref": "#/$defs/rozklad7xp"
+        },
+        "epasazer": {
+          "$ref": "#/$defs/epasazer"
+        }
+      }
+    },
+    "names": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "strip",
+        "replace"
+      ],
+      "description": "Normalizacja nazw słupków ze źródeł (np. przedrostek miejscowości, „O2” → „02”).",
+      "properties": {
+        "strip": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "replace": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "pattern",
+              "with"
+            ],
+            "properties": {
+              "pattern": {
+                "type": "string"
+              },
+              "with": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      }
+    },
+    "vehicles": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "frame_ttl_s",
+        "side_number",
+        "publish_plates"
+      ],
+      "properties": {
+        "frame_ttl_s": {
+          "type": "integer",
+          "minimum": 10,
+          "description": "Czas życia ramki pojazdu (11.2)."
+        },
+        "side_number": {
+          "enum": [
+            "strip_leading_zeros",
+            "as_is"
+          ]
+        },
+        "publish_plates": {
+          "type": "boolean"
+        }
+      }
+    },
+    "service_hours": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "from",
+        "to"
+      ],
+      "description": "Godziny kursowania — do alarmów (13.5).",
+      "properties": {
+        "from": {
+          "type": "string",
+          "pattern": "^\\d{2}:\\d{2}$"
+        },
+        "to": {
+          "type": "string",
+          "pattern": "^\\d{2}:\\d{2}$"
+        }
+      }
+    },
+    "thresholds": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "stop_dispute_m",
+        "control_tolerance_min",
+        "approx_match_s",
+        "regression_ratio",
+        "confidence_days",
+        "level3_alarm_ratio",
+        "new_stop_max_track_m"
+      ],
+      "properties": {
+        "stop_dispute_m": {
+          "type": "number",
+          "minimum": 0
+        },
+        "control_tolerance_min": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "approx_match_s": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "regression_ratio": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "confidence_days": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "level3_alarm_ratio": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "new_stop_max_track_m": {
+          "type": "number",
+          "minimum": 0
+        }
+      }
+    },
+    "attribution": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "name",
+        "url"
+      ],
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "url": {
+          "type": "string",
+          "format": "uri"
+        }
+      }
+    },
+    "legacy": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "Zgodność z danymi pierwszej implementacji (adapter zgodności, 13.2).",
+      "properties": {
+        "archive_source_aliases": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          },
+          "description": "Nazwa źródła w starym archiwum → identyfikator adaptera."
+        }
+      }
+    }
+  },
+  "$defs": {
+    "retry": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "timeout_ms",
+        "retries",
+        "backoff_ms"
+      ],
+      "properties": {
+        "timeout_ms": {
+          "type": "integer",
+          "minimum": 100
+        },
+        "retries": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "backoff_ms": {
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    },
+    "rozklad7xp": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "base_url",
+        "client_id",
+        "interval_ms",
+        "http",
+        "day_type_labels",
+        "lp_day",
+        "legend_rules"
+      ],
+      "properties": {
+        "base_url": {
+          "type": "string",
+          "format": "uri"
+        },
+        "client_id": {
+          "type": "string"
+        },
+        "interval_ms": {
+          "type": "integer",
+          "minimum": 300
+        },
+        "http": {
+          "$ref": "#/$defs/retry"
+        },
+        "day_type_labels": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          },
+          "description": "Etykieta typu dnia na stronie → typ dnia przewoźnika."
+        },
+        "lp_day": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "integer"
+          },
+          "description": "Typ dnia → parametr LpDay."
+        },
+        "legend_rules": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "pattern",
+              "meaning"
+            ],
+            "properties": {
+              "pattern": {
+                "type": "string"
+              },
+              "meaning": {
+                "enum": [
+                  "school",
+                  "short_destination",
+                  "via",
+                  "other"
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    "epasazer": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "base_url",
+        "carrier",
+        "vehicles_interval_s",
+        "messages_interval_s",
+        "daily_at",
+        "http",
+        "empty_value",
+        "stop_id",
+        "variant_id",
+        "max_delay_s"
+      ],
+      "properties": {
+        "base_url": {
+          "type": "string",
+          "format": "uri"
+        },
+        "carrier": {
+          "type": "string"
+        },
+        "vehicles_interval_s": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "messages_interval_s": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "daily_at": {
+          "type": "string",
+          "pattern": "^\\d{2}:\\d{2}$",
+          "description": "Godzina lokalna pobrania rejestrów i odjazdów (raz na dobę)."
+        },
+        "departures_days_ahead": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "http": {
+          "$ref": "#/$defs/retry"
+        },
+        "empty_value": {
+          "type": "string"
+        },
+        "stop_id": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "pattern",
+            "format"
+          ],
+          "properties": {
+            "pattern": {
+              "type": "string"
+            },
+            "format": {
+              "type": "string"
+            }
+          }
+        },
+        "variant_id": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "pattern"
+          ],
+          "properties": {
+            "pattern": {
+              "type": "string",
+              "description": "Wyrażenie z grupami nazwanymi line, variant, direction."
+            }
+          }
+        },
+        "max_delay_s": {
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    }
+  }
+}

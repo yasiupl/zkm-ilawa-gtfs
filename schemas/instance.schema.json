@@ -1,0 +1,41 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "instance.schema.json",
+  "title": "Instancja (instance.json)",
+  "description": "Jedno uruchomienie: wydawca, przewoźnicy, adres publiczny, katalogi czterech klas danych (10.4), nakładki, nasłuch (SPEC 12). Ścieżki względne liczone od katalogu tego pliku.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["public_url", "brand", "operators", "default_operator", "dirs", "modules", "sunset", "listen"],
+  "properties": {
+    "$schema": { "type": "string" },
+    "public_url": { "type": "string", "format": "uri", "pattern": "[^/]$" },
+    "brand": { "type": "string", "description": "Ścieżka do brand.json." },
+    "operators_dir": { "type": "string", "description": "Katalog profili przewoźników; domyślnie operators/ w repozytorium ztm-gtfs." },
+    "operators": { "type": "array", "items": { "type": "string", "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$" }, "minItems": 1, "uniqueItems": true },
+    "default_operator": { "type": "string", "description": "Przewoźnik dla ścieżek bez prefiksu — warstwa zgodności, nie kontrakt." },
+    "dirs": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["raw", "releases", "rt", "out"],
+      "properties": {
+        "raw": { "type": "string", "description": "Klasa A: archiwum surowe — kopia zapasowa." },
+        "releases": { "type": "string", "description": "Klasa B: archiwum wydań — kopia zapasowa." },
+        "rt": { "type": "string", "description": "Klasa C: archiwum RT, dziennik obserwacji, punktualność, TIDES." },
+        "out": { "type": "string", "description": "Klasa D: wyniki budowy, pliki pochodne, raporty." }
+      }
+    },
+    "modules": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["siri", "netex"],
+      "properties": { "siri": { "type": "boolean" }, "netex": { "type": "boolean" } }
+    },
+    "sunset": { "type": "string", "format": "date", "description": "Data wyłączenia ścieżek wycofywanych (nagłówek Sunset)." },
+    "listen": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["host", "port"],
+      "properties": { "host": { "type": "string" }, "port": { "type": "integer", "minimum": 1, "maximum": 65535 } }
+    }
+  }
+}

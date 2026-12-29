@@ -1,0 +1,1106 @@
+# Szablon opisu interfejsu (OpenAPI 3.1). Serwer podstawia pola {{…}} wartościami z konfiguracji
+# instancji, wydawcy i profilu przewoźnika (zasada 13: w szablonie nie ma żadnej marki ani adresu).
+# Pola z podstawieniami są zawsze w cudzysłowie — wartość wstawiamy z ucieczkami jak w JSON.
+# Opis jednej operacji: `summary` i `description` w jednym wierszu — z nich składa się strona /docs/.
+openapi: "3.1.0"
+info:
+  title: "{{publisher}} — {{operator_name}}: rozkład i dane bieżące"
+  version: "{{version}}"
+  summary: "GTFS Schedule, GTFS Realtime, SIRI-Lite, NeTEx, TIDES i własne API danych komunikacji."
+  description: "Rozkład i dane bieżące przewoźnika {{operator_name}} w otwartych standardach. Wydawca: {{publisher_label}}. {{attribution}} Kontraktem jest rdzeń: `gtfs/static.zip` i trzy kanały GTFS Realtime pod stałymi adresami, z identyfikatorami kursów trwałymi między wydaniami. Nakładki (SIRI-Lite, NeTEx, TIDES, GeoJSON) są wyprowadzane z rdzenia. Własne API jest jawnie nieoficjalne i zawiera wyłącznie to, czego GTFS nie wyraża. Godziny są w strefie przewoźnika, w ISO 8601 z przesunięciem. Ścieżki wycofywane działają do {{sunset}} i niosą nagłówki Deprecation, Sunset oraz Link do następcy; ścieżki wycofane (`/ilsip/pass/*`, `/gtfs/compare.json`, `/gtfs/learned.zip`, `/gtfs/report.json`, `/stops.json`, `/stops.csv`, `/api/*`) odpowiadają 410 z Link do następcy."
+  contact:
+    name: "{{publisher}}"
+    url: "{{contact_url}}"
+  license:
+    name: "{{license_name}}"
+    url: "{{license_url}}"
+servers:
+  - url: "{{public_url}}/{{slug}}"
+    description: "{{operator_name}} — prefiks przewoźnika w instancji {{publisher}}"
+tags:
+  - name: core
+    description: "Rdzeń: GTFS Schedule i GTFS Realtime — kontrakt dla silników tras, katalogów feedów i aplikacji."
+  - name: overlays
+    description: "Nakładki wyprowadzone z rdzenia: SIRI-Lite, NeTEx, TIDES, GeoJSON. Wyłączenie nakładki nie zmienia rdzenia."
+  - name: api
+    description: "Własne API, jawnie nieoficjalne: wyłącznie to, czego GTFS nie wyraża."
+  - name: instance
+    description: "Stan, metryki i dokumentacja."
+  - name: admin
+    description: "Operacje administracyjne: wyłącznie POST z nagłówkiem Authorization: Bearer; bez tokenu w instancji — 403."
+  - name: deprecated
+    description: "Ścieżki wycofywane: odpowiadają jak dotąd do {{sunset}}, z nagłówkami Deprecation, Sunset i Link do następcy."
+paths:
+  /gtfs/static.zip:
+    get:
+      tags: [core]
+      operationId: gtfsStatic
+      summary: "Rozkład GTFS Schedule — bieżące wydanie"
+      description: "Paczka bieżącego wydania z archiwum wydań, po bramce jakości. Bez wydania — 503 (rozkładu zastępczego nie ma). ETag i Last-Modified pozwalają pobierać tylko zmiany."
+      responses:
+        "200":
+          description: "Paczka GTFS."
+          content:
+            application/zip: {}
+        "304":
+          description: "Bez zmian od ostatniego pobrania."
+        "503":
+          $ref: "#/components/responses/Problem"
+  /gtfs/releases.json:
+    get:
+      tags: [core]
+      operationId: gtfsReleases
+      summary: "Indeks wszystkich wydań GTFS"
+      description: "Co i kiedy faktycznie opublikowano: `aktualne` wskazuje bieżące wydanie, `wydania[]` — wszystkie, z adresem `url` każdej paczki. Wydania są niezmienne."
+      responses:
+        "200":
+          description: "Indeks wydań."
+          content:
+            application/json: {}
+  /gtfs/releases/{release}.zip:
+    get:
+      tags: [core]
+      operationId: gtfsRelease
+      summary: "Jedno wydanie GTFS — niezmienne"
+      description: "Paczka wydania o nazwie `<początek ważności>-<skrót treści>`; raz opublikowana nigdy się nie zmienia (Cache-Control: immutable)."
+      parameters:
+        - name: release
+          in: path
+          required: true
+          description: "Nazwa wydania z `gtfs/releases.json`, np. 2026-09-01-74ef2fe432."
+          schema:
+            type: string
+      responses:
+        "200":
+          description: "Paczka GTFS wydania."
+          content:
+            application/zip: {}
+        "404":
+          $ref: "#/components/responses/Problem"
+  /gtfs-rt/vehicle-positions.pb:
+    get:
+      tags: [core]
+      operationId: rtVehiclePositions
+      summary: "GTFS Realtime: pozycje pojazdów"
+      description: "Pojazdy w służbie w czasie życia ramki; `trip_id` z bieżącego wydania, bez azymutu i prędkości. `?format=json` — ta sama wiadomość w zapisie JSON protokołu."
+      parameters:
+        - name: format
+          in: query
+          required: false
+          description: "`json` — zapis JSON tej samej wiadomości (do podglądu)."
+          schema:
+            type: string
+            enum: [json]
+      responses:
+        "200":
+          description: "FeedMessage (GTFS Realtime 2.0)."
+          content:
+            application/x-protobuf: {}
+            application/json: {}
+  /gtfs-rt/trip-updates.pb:
+    get:
+      tags: [core]
+      operationId: rtTripUpdates
+      summary: "GTFS Realtime: odchyłki kursów"
+      description: "Jedna aktualizacja na wykonanie kursu związane z pojazdem, z co najmniej jednym StopTimeUpdate dla następnego słupka. `?format=json` — zapis JSON."
+      parameters:
+        - name: format
+          in: query
+          required: false
+          description: "`json` — zapis JSON tej samej wiadomości."
+          schema:
+            type: string
+            enum: [json]
+      responses:
+        "200":
+          description: "FeedMessage (GTFS Realtime 2.0)."
+          content:
+            application/x-protobuf: {}
+            application/json: {}
+  /gtfs-rt/alerts.pb:
+    get:
+      tags: [core]
+      operationId: rtAlerts
+      summary: "GTFS Realtime: komunikaty przewoźnika"
+      description: "Komunikaty z systemu przewoźnika jako Alert z tekstami TranslatedString. Brak komunikatów = poprawny, pusty kanał. `?format=json` — zapis JSON."
+      parameters:
+        - name: format
+          in: query
+          required: false
+          description: "`json` — zapis JSON tej samej wiadomości."
+          schema:
+            type: string
+            enum: [json]
+      responses:
+        "200":
+          description: "FeedMessage (GTFS Realtime 2.0)."
+          content:
+            application/x-protobuf: {}
+            application/json: {}
+  /gtfs-rt/vehicle-positions.json:
+    get:
+      tags: [core]
+      operationId: rtVehiclePositionsJson
+      summary: "GTFS Realtime: pozycje pojazdów w zapisie JSON"
+      description: "Ta sama wiadomość co `vehicle-positions.pb`, w zapisie JSON protokołu (nazwy pól z gtfs-realtime.proto). Kontraktem jest protobuf."
+      responses:
+        "200":
+          description: "FeedMessage w JSON."
+          content:
+            application/json: {}
+  /gtfs-rt/trip-updates.json:
+    get:
+      tags: [core]
+      operationId: rtTripUpdatesJson
+      summary: "GTFS Realtime: odchyłki kursów w zapisie JSON"
+      description: "Ta sama wiadomość co `trip-updates.pb`, w zapisie JSON protokołu."
+      responses:
+        "200":
+          description: "FeedMessage w JSON."
+          content:
+            application/json: {}
+  /gtfs-rt/alerts.json:
+    get:
+      tags: [core]
+      operationId: rtAlertsJson
+      summary: "GTFS Realtime: komunikaty w zapisie JSON"
+      description: "Ta sama wiadomość co `alerts.pb`, w zapisie JSON protokołu."
+      responses:
+        "200":
+          description: "FeedMessage w JSON."
+          content:
+            application/json: {}
+  /gtfs-rt/archive:
+    get:
+      tags: [core]
+      operationId: rtArchiveIndex
+      summary: "Indeks archiwum RT"
+      description: "Doby obsługi zapisane w archiwum RT: `dni`, `od`, `do`, `bajtow` oraz `days[]` z informacją, czy doba jest zamknięta, i adresem pliku."
+      responses:
+        "200":
+          description: "Indeks archiwum."
+          content:
+            application/json: {}
+  /gtfs-rt/archive/{date}.jsonl.gz:
+    get:
+      tags: [core]
+      operationId: rtArchiveDay
+      summary: "Archiwum RT jednej doby obsługi"
+      description: "Wiersz JSONL na każdy nowy odczyt pojazdu w służbie. Doba zamknięta jest niezmienna (immutable); doba bieżąca — zestawienie odświeżane najwyżej raz na minutę."
+      parameters:
+        - name: date
+          in: path
+          required: true
+          description: "Doba obsługi RRRR-MM-DD."
+          schema:
+            type: string
+            format: date
+      responses:
+        "200":
+          description: "Plik JSONL spakowany gzip."
+          content:
+            application/gzip: {}
+        "404":
+          $ref: "#/components/responses/Problem"
+  /siri/vehicle-monitoring:
+    get:
+      tags: [overlays]
+      operationId: siriVehicleMonitoring
+      summary: "SIRI-Lite: pojazdy (Vehicle Monitoring)"
+      description: "Pojazdy związane z kursem: LineRef, DirectionRef, FramedVehicleJourneyRef, opóźnienie w ISO 8601, następny słupek; poziom wiązania w Extensions. Nakładka — wyłączona w konfiguracji instancji odpowiada 404."
+      parameters:
+        - name: LineRef
+          in: query
+          required: false
+          description: "Linia w tej samej postaci, w jakiej usługa ją wydaje."
+          schema:
+            type: string
+      responses:
+        "200":
+          description: "Odpowiedź SIRI-Lite (JSON)."
+          content:
+            application/json: {}
+        "404":
+          $ref: "#/components/responses/Problem"
+  /siri/stop-monitoring:
+    get:
+      tags: [overlays]
+      operationId: siriStopMonitoring
+      summary: "SIRI-Lite: odjazdy ze słupka (Stop Monitoring)"
+      description: "Odjazdy słupka z bieżącego wydania; czas oczekiwany = rozkładowy + odchyłka związanego pojazdu. MonitoringRef obowiązkowy, MaximumStopVisits najwyżej 50."
+      parameters:
+        - name: MonitoringRef
+          in: query
+          required: true
+          description: "Identyfikator słupka."
+          schema:
+            type: string
+        - name: MaximumStopVisits
+          in: query
+          required: false
+          description: "Najwyżej 50."
+          schema:
+            type: integer
+            maximum: 50
+      responses:
+        "200":
+          description: "Odpowiedź SIRI-Lite (JSON)."
+          content:
+            application/json: {}
+        "400":
+          $ref: "#/components/responses/Problem"
+  /netex.zip:
+    get:
+      tags: [overlays]
+      operationId: netex
+      summary: "NeTEx — rozkład w standardzie europejskim"
+      description: "Profil minimalny NeTEx (CEN/TS 16614) bieżącego wydania; każde odwołanie wskazuje obiekt zdefiniowany w tym samym dokumencie. Plik składa budowa."
+      responses:
+        "200":
+          description: "Archiwum z dokumentem NeTEx."
+          content:
+            application/zip: {}
+        "503":
+          $ref: "#/components/responses/Problem"
+  /history/{date}/tides.zip:
+    get:
+      tags: [overlays]
+      operationId: tides
+      summary: "TIDES — dane operacyjne zamkniętej doby"
+      description: "Paczka TIDES (Frictionless Data Package): vehicle_locations, trips_performed, stop_visits, vehicles, devices. Składa ją zadanie nocne; doba zamknięta jest niezmienna."
+      parameters:
+        - name: date
+          in: path
+          required: true
+          description: "Doba obsługi RRRR-MM-DD."
+          schema:
+            type: string
+            format: date
+      responses:
+        "200":
+          description: "Paczka TIDES."
+          content:
+            application/zip: {}
+        "404":
+          $ref: "#/components/responses/Problem"
+  /stops.geojson:
+    get:
+      tags: [overlays]
+      operationId: stopsGeojson
+      summary: "Słupki (GeoJSON)"
+      description: "Każdy słupek bieżącego wydania jako osobny punkt, z liniami i kierunkami odjazdów."
+      responses:
+        "200":
+          description: "FeatureCollection."
+          content:
+            application/geo+json: {}
+  /routes.geojson:
+    get:
+      tags: [overlays]
+      operationId: routesGeojson
+      summary: "Przebiegi wariantów (GeoJSON)"
+      description: "Przebieg każdego wariantu z shapes.txt bieżącego wydania. `?line=` zawęża do linii, `?per=line` łączy warianty linii w jeden obiekt (MultiLineString)."
+      parameters:
+        - name: line
+          in: query
+          required: false
+          description: "Oznaczenie linii."
+          schema:
+            type: string
+        - name: per
+          in: query
+          required: false
+          description: "`variant` (domyślnie) albo `line`."
+          schema:
+            type: string
+            enum: [variant, line]
+      responses:
+        "200":
+          description: "FeatureCollection."
+          content:
+            application/geo+json: {}
+  /openapi.yaml:
+    get:
+      tags: [instance]
+      operationId: openapi
+      summary: "Ten opis interfejsu (OpenAPI 3.1)"
+      description: "Adresy i marka podstawione z konfiguracji instancji."
+      responses:
+        "200":
+          description: "Opis OpenAPI."
+          content:
+            application/yaml: {}
+  /docs/:
+    get:
+      tags: [instance]
+      operationId: docs
+      summary: "Dokumentacja interfejsu (HTML)"
+      description: "Wszystkie ścieżki z tego opisu, z parametrami i oznaczeniem ścieżek wycofywanych."
+      responses:
+        "200":
+          description: "Strona dokumentacji."
+          content:
+            text/html: {}
+  /v1/variants:
+    get:
+      tags: [api]
+      operationId: variants
+      summary: "Rejestr linii i wariantów z liczbą kursów z bieżącego wydania"
+      description: "Ciąg słupków wariantu (z powtórzeniami), kierunek, cel, wariant podstawowy. Liczba kursów `trips` według typu dnia jest liczona z bieżącego wydania po kluczach trip_id, nie z rejestru; wariant bez kursów ma zera."
+      parameters:
+        - name: line
+          in: query
+          required: false
+          description: "Tylko ta linia."
+          schema:
+            type: string
+      responses:
+        "200":
+          description: "Rejestr wariantów."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Variants"
+  /v1/trip-register:
+    get:
+      tags: [api]
+      operationId: tripRegister
+      summary: "Rejestr kursów: klucz ↔ numer przewoźnika ↔ brygada"
+      description: "Migawka kursów ze statusem i pochodzeniem. `?operator_trip_id=` zwraca wyłącznie klucz aktywny; wpisy zastąpione zostają dla danych historycznych."
+      parameters:
+        - name: operator_trip_id
+          in: query
+          required: false
+          description: "Numer kursu przewoźnika — wynik to wyłącznie klucz aktywny."
+          schema:
+            type: string
+        - name: key
+          in: query
+          required: false
+          description: "Klucz kursu (trip_id)."
+          schema:
+            type: string
+        - name: line
+          in: query
+          required: false
+          description: "Linia z klucza."
+          schema:
+            type: string
+        - name: day_type
+          in: query
+          required: false
+          description: "Typ dnia przewoźnika z klucza."
+          schema:
+            type: string
+      responses:
+        "200":
+          description: "Rejestr kursów."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TripRegister"
+  /v1/vehicles:
+    get:
+      tags: [api]
+      operationId: vehicles
+      summary: "Pojazdy z pozycją GPS, linią, celem, odchyłką i poziomem wiązania"
+      description: "Widok wyprowadzony z vehicle-positions, trip-updates i bieżącego wydania — nie niesie nic ponad nie. Istnieje dla stron, które potrzebują pozycji GPS."
+      responses:
+        "200":
+          description: "Pojazdy."
+          content:
+            application/json: {}
+  /v1/history/days:
+    get:
+      tags: [api]
+      operationId: historyDays
+      summary: "Doby w archiwum punktualności"
+      description: "Lista dób, dla których jest zestawienie punktualności."
+      responses:
+        "200":
+          description: "Doby."
+          content:
+            application/json: {}
+  /v1/history/days/{date}:
+    get:
+      tags: [api]
+      operationId: historyDay
+      summary: "Punktualność jednej doby"
+      description: "Mediana, p90, minimum, maksimum i udział punktualnych przejazdów (okno −60 s…+300 s) dla doby, linii, godziny i słupka."
+      parameters:
+        - name: date
+          in: path
+          required: true
+          description: "Doba obsługi RRRR-MM-DD."
+          schema:
+            type: string
+            format: date
+      responses:
+        "200":
+          description: "Zestawienie doby."
+          content:
+            application/json: {}
+        "400":
+          $ref: "#/components/responses/Problem"
+        "404":
+          $ref: "#/components/responses/Problem"
+  /v1/history/days/{date}/journeys:
+    get:
+      tags: [api]
+      operationId: historyJourneys
+      summary: "Dziennik obserwacji doby"
+      description: "Wykonania kursów: klucz, pojazdy, brygady, numery zadań, poziomy wiązania, pierwszy i ostatni odczyt. Wykonanie bez wiązania ma klucz null."
+      parameters:
+        - name: date
+          in: path
+          required: true
+          description: "Doba obsługi RRRR-MM-DD."
+          schema:
+            type: string
+            format: date
+      responses:
+        "200":
+          description: "Dziennik obserwacji."
+          content:
+            application/json: {}
+        "404":
+          $ref: "#/components/responses/Problem"
+  /v1/history/summary:
+    get:
+      tags: [api]
+      operationId: historySummary
+      summary: "Punktualność zakresu dób"
+      description: "Mediana ze wszystkich przejazdów zakresu (nie średnia median dób)."
+      parameters:
+        - name: from
+          in: query
+          required: false
+          description: "Pierwsza doba RRRR-MM-DD."
+          schema:
+            type: string
+            format: date
+        - name: to
+          in: query
+          required: false
+          description: "Ostatnia doba RRRR-MM-DD."
+          schema:
+            type: string
+            format: date
+        - name: line
+          in: query
+          required: false
+          description: "Tylko ta linia."
+          schema:
+            type: string
+      responses:
+        "200":
+          description: "Zestawienie zakresu."
+          content:
+            application/json: {}
+  /v1/traffic:
+    get:
+      tags: [api]
+      operationId: traffic
+      summary: "Czasy przejazdu odcinków ze śladów GPS"
+      description: "Dopóki zestawienie nie jest liczone, odpowiedź ma pustą listę odcinków i pole `note` z wyjaśnieniem."
+      responses:
+        "200":
+          description: "Odcinki."
+          content:
+            application/json: {}
+  /v1/route-changes:
+    get:
+      tags: [api]
+      operationId: routeChanges
+      summary: "Wykryte zmiany tras ze śladów GPS"
+      description: "Dopóki wykrywanie nie jest liczone, odpowiedź ma pustą listę zmian i pole `note` z wyjaśnieniem."
+      responses:
+        "200":
+          description: "Zmiany tras."
+          content:
+            application/json: {}
+  /reports/build.json:
+    get:
+      tags: [api]
+      operationId: buildReport
+      summary: "Raport ostatniej budowy"
+      description: "Liczby, zadziałane reguły, kontrola zewnętrzna i decyzja bramki — także dla budowy odrzuconej."
+      responses:
+        "200":
+          description: "Raport budowy."
+          content:
+            application/json: {}
+        "404":
+          $ref: "#/components/responses/Problem"
+  /reports/reconciliation.json:
+    get:
+      tags: [api]
+      operationId: reconciliationReport
+      summary: "Raport niezgodności źródeł"
+      description: "Wynik ostatniego uruchomienia uzgadniacza: materiał dla przewoźnika i wskazówki do sprawdzenia w terenie."
+      responses:
+        "200":
+          description: "Raport niezgodności."
+          content:
+            application/json: {}
+        "404":
+          $ref: "#/components/responses/Problem"
+  /status:
+    get:
+      tags: [instance]
+      operationId: status
+      summary: "Stan instancji i przewoźników"
+      description: "200, dopóki proces działa; `ready` — wczytane wydanie i świeża migawka. Wydanie, wiek migawki, poziomy wiązania, stan bramki; bez ścieżek na dysku. Diagnostyka, bez gwarancji kształtu."
+      responses:
+        "200":
+          description: "Stan."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Status"
+  /metrics:
+    get:
+      tags: [instance]
+      operationId: metrics
+      summary: "Metryki (format ekspozycji Prometheusa)"
+      description: "Jeden cel zbierania na instancję: serwer, pobieracze i zadanie nocne. Prefiks ztm_, etykieta operator."
+      responses:
+        "200":
+          description: "Metryki."
+          content:
+            text/plain: {}
+  /admin/reload:
+    post:
+      tags: [admin]
+      operationId: adminReload
+      summary: "Ponowne wczytanie bieżącego wydania, rejestrów i kalendarza"
+      description: "Nic nie kasuje. Token wyłącznie w nagłówku Authorization: Bearer, nigdy w adresie."
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: "Wynik przeładowania."
+          content:
+            application/json: {}
+        "401":
+          $ref: "#/components/responses/Problem"
+        "403":
+          $ref: "#/components/responses/Problem"
+  /netex.xml:
+    get:
+      tags: [deprecated]
+      operationId: legacyNetexXml
+      summary: "NeTEx jako XML — wycofywana, następca: netex.zip"
+      description: "Ten sam dokument co w netex.zip, rozpakowany."
+      deprecated: true
+      responses:
+        "200":
+          description: "Dokument NeTEx."
+          headers:
+            Deprecation:
+              $ref: "#/components/headers/Deprecation"
+            Sunset:
+              $ref: "#/components/headers/Sunset"
+            Link:
+              $ref: "#/components/headers/Link"
+          content:
+            application/xml: {}
+  /v1/warianty:
+    get:
+      tags: [deprecated]
+      operationId: legacyVariants
+      summary: "Rejestr wariantów (kształt dotychczasowy) — wycofywana, następca: v1/variants"
+      description: "Dotychczasowa treść: linie[] i warianty[] z polami linia, wariant, kierunek, kierunek_opis, podstawowy, przystanki."
+      deprecated: true
+      parameters:
+        - name: linia
+          in: query
+          required: false
+          description: "Tylko ta linia."
+          schema:
+            type: string
+      responses:
+        "200":
+          description: "Rejestr wariantów."
+          headers:
+            Deprecation:
+              $ref: "#/components/headers/Deprecation"
+            Sunset:
+              $ref: "#/components/headers/Sunset"
+            Link:
+              $ref: "#/components/headers/Link"
+          content:
+            application/json: {}
+  /v1/kursy:
+    get:
+      tags: [deprecated]
+      operationId: legacyTrips
+      summary: "Rejestr kursów (kształt dotychczasowy) — wycofywana, następca: v1/trip-register"
+      description: "Dotychczasowa treść: podsumowanie i kursy[]; `numer` zwraca wyłącznie wpis aktywny."
+      deprecated: true
+      parameters:
+        - name: linia
+          in: query
+          required: false
+          description: "Tylko ta linia."
+          schema:
+            type: string
+        - name: numer
+          in: query
+          required: false
+          description: "Numer kursu przewoźnika."
+          schema:
+            type: string
+        - name: klucz
+          in: query
+          required: false
+          description: "Klucz kursu."
+          schema:
+            type: string
+      responses:
+        "200":
+          description: "Rejestr kursów."
+          headers:
+            Deprecation:
+              $ref: "#/components/headers/Deprecation"
+            Sunset:
+              $ref: "#/components/headers/Sunset"
+            Link:
+              $ref: "#/components/headers/Link"
+          content:
+            application/json: {}
+  /v1/history/days/{date}/tides.zip:
+    get:
+      tags: [deprecated]
+      operationId: legacyTidesZip
+      summary: "Paczka TIDES doby — wycofywana, następca: history/{date}/tides.zip"
+      description: "Ta sama paczka co pod ścieżką następcy."
+      deprecated: true
+      parameters:
+        - name: date
+          in: path
+          required: true
+          description: "Doba obsługi RRRR-MM-DD."
+          schema:
+            type: string
+            format: date
+      responses:
+        "200":
+          description: "Paczka TIDES."
+          headers:
+            Deprecation:
+              $ref: "#/components/headers/Deprecation"
+            Sunset:
+              $ref: "#/components/headers/Sunset"
+            Link:
+              $ref: "#/components/headers/Link"
+          content:
+            application/zip: {}
+  /v1/history/days/{date}/tides/{table}:
+    get:
+      tags: [deprecated]
+      operationId: legacyTidesTable
+      summary: "Jedna tabela TIDES doby — wycofywana, następca: history/{date}/tides.zip"
+      description: "Plik z paczki TIDES doby (np. stop_visits.csv albo datapackage.json)."
+      deprecated: true
+      parameters:
+        - name: date
+          in: path
+          required: true
+          description: "Doba obsługi RRRR-MM-DD."
+          schema:
+            type: string
+            format: date
+        - name: table
+          in: path
+          required: true
+          description: "Nazwa pliku w paczce, np. stop_visits.csv."
+          schema:
+            type: string
+      responses:
+        "200":
+          description: "Tabela."
+          headers:
+            Deprecation:
+              $ref: "#/components/headers/Deprecation"
+            Sunset:
+              $ref: "#/components/headers/Sunset"
+            Link:
+              $ref: "#/components/headers/Link"
+          content:
+            text/csv: {}
+            application/json: {}
+  /v1/history/days/{date}/observations:
+    get:
+      tags: [deprecated]
+      operationId: legacyObservations
+      summary: "Obserwacje doby — wycofywana, następca: history/{date}/tides.zip (stop_visits)"
+      description: "Dotychczasowy kształt obserwacji (t, pojazd, linia, kurs, przystanek, odchylka, lat, lon), wyprowadzony z paczki TIDES doby."
+      deprecated: true
+      parameters:
+        - name: date
+          in: path
+          required: true
+          description: "Doba obsługi RRRR-MM-DD."
+          schema:
+            type: string
+            format: date
+        - name: line
+          in: query
+          required: false
+          description: "Tylko ta linia."
+          schema:
+            type: string
+        - name: trip
+          in: query
+          required: false
+          description: "Tylko ten kurs."
+          schema:
+            type: string
+        - name: stop
+          in: query
+          required: false
+          description: "Tylko ten słupek."
+          schema:
+            type: string
+        - name: limit
+          in: query
+          required: false
+          description: "Domyślnie 5000, najwyżej 50000."
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: "Obserwacje."
+          headers:
+            Deprecation:
+              $ref: "#/components/headers/Deprecation"
+            Sunset:
+              $ref: "#/components/headers/Sunset"
+            Link:
+              $ref: "#/components/headers/Link"
+          content:
+            application/json: {}
+  /v1/summary:
+    get:
+      tags: [deprecated]
+      operationId: legacySummary
+      summary: "Krótki stan — wycofywana, następca: status"
+      description: "Pojazdy w ruchu, sieć i rozkład w kształcie dotychczasowym."
+      deprecated: true
+      responses:
+        "200":
+          description: "Stan."
+          headers:
+            Deprecation:
+              $ref: "#/components/headers/Deprecation"
+            Sunset:
+              $ref: "#/components/headers/Sunset"
+            Link:
+              $ref: "#/components/headers/Link"
+          content:
+            application/json: {}
+  /v1/lines:
+    get:
+      tags: [deprecated]
+      operationId: legacyLines
+      summary: "Linie — wycofywana, następca: gtfs/static.zip"
+      description: "Linie z celami i liczbą wariantów, w kształcie dotychczasowym."
+      deprecated: true
+      responses:
+        "200":
+          description: "Linie."
+          headers:
+            Deprecation:
+              $ref: "#/components/headers/Deprecation"
+            Sunset:
+              $ref: "#/components/headers/Sunset"
+            Link:
+              $ref: "#/components/headers/Link"
+          content:
+            application/json: {}
+  /v1/stops:
+    get:
+      tags: [deprecated]
+      operationId: legacyStops
+      summary: "Słupki — wycofywana, następca: gtfs/static.zip"
+      description: "Słupki bieżącego wydania z liniami, w kształcie dotychczasowym."
+      deprecated: true
+      responses:
+        "200":
+          description: "Słupki."
+          headers:
+            Deprecation:
+              $ref: "#/components/headers/Deprecation"
+            Sunset:
+              $ref: "#/components/headers/Sunset"
+            Link:
+              $ref: "#/components/headers/Link"
+          content:
+            application/json: {}
+  /v1/stops/{id}/departures:
+    get:
+      tags: [deprecated]
+      operationId: legacyDepartures
+      summary: "Najbliższe odjazdy ze słupka — wycofywana, następca: gtfs/static.zip"
+      description: "Odjazdy z bieżącego wydania (usługi aktywne w dobie obsługi) z odchyłką związanego pojazdu. Ta sama informacja w standardzie: siri/stop-monitoring."
+      deprecated: true
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: "Identyfikator słupka (zapis źródła albo GTFS)."
+          schema:
+            type: string
+        - name: limit
+          in: query
+          required: false
+          description: "Domyślnie 10, najwyżej 50."
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: "Odjazdy."
+          headers:
+            Deprecation:
+              $ref: "#/components/headers/Deprecation"
+            Sunset:
+              $ref: "#/components/headers/Sunset"
+            Link:
+              $ref: "#/components/headers/Link"
+          content:
+            application/json: {}
+        "404":
+          $ref: "#/components/responses/Problem"
+  /v1/trips/{tripId}:
+    get:
+      tags: [deprecated]
+      operationId: legacyTrip
+      summary: "Przebieg kursu — wycofywana, następca: gtfs/static.zip"
+      description: "Słupki i godziny kursu z bieżącego wydania."
+      deprecated: true
+      parameters:
+        - name: tripId
+          in: path
+          required: true
+          description: "trip_id z bieżącego wydania."
+          schema:
+            type: string
+      responses:
+        "200":
+          description: "Kurs."
+          headers:
+            Deprecation:
+              $ref: "#/components/headers/Deprecation"
+            Sunset:
+              $ref: "#/components/headers/Sunset"
+            Link:
+              $ref: "#/components/headers/Link"
+          content:
+            application/json: {}
+        "404":
+          $ref: "#/components/responses/Problem"
+  /gtfs/{file}:
+    get:
+      tags: [deprecated]
+      operationId: legacyGtfsFile
+      summary: "Jeden plik bieżącego wydania — wycofywana, następca: gtfs/static.zip"
+      description: "Plik `.txt` z paczki bieżącego wydania, np. stops.txt."
+      deprecated: true
+      parameters:
+        - name: file
+          in: path
+          required: true
+          description: "Nazwa pliku GTFS, np. stops.txt."
+          schema:
+            type: string
+      responses:
+        "200":
+          description: "Plik CSV."
+          headers:
+            Deprecation:
+              $ref: "#/components/headers/Deprecation"
+            Sunset:
+              $ref: "#/components/headers/Sunset"
+            Link:
+              $ref: "#/components/headers/Link"
+          content:
+            text/csv: {}
+        "404":
+          $ref: "#/components/responses/Problem"
+  /shapes.geojson:
+    get:
+      tags: [deprecated]
+      operationId: legacyShapes
+      summary: "Przebiegi wariantów — wycofywana, następca: routes.geojson"
+      description: "To samo co routes.geojson z podziałem na warianty."
+      deprecated: true
+      parameters:
+        - name: line
+          in: query
+          required: false
+          description: "Tylko ta linia."
+          schema:
+            type: string
+      responses:
+        "200":
+          description: "FeatureCollection."
+          headers:
+            Deprecation:
+              $ref: "#/components/headers/Deprecation"
+            Sunset:
+              $ref: "#/components/headers/Sunset"
+            Link:
+              $ref: "#/components/headers/Link"
+          content:
+            application/geo+json: {}
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+  headers:
+    Deprecation:
+      description: "Data wycofania (RFC 9745): {{deprecation}}."
+      schema:
+        type: string
+    Sunset:
+      description: "Dzień wyłączenia ścieżki (RFC 8594): {{sunset}}."
+      schema:
+        type: string
+    Link:
+      description: "Następca ścieżki z rel=successor-version (RFC 8288)."
+      schema:
+        type: string
+  responses:
+    Problem:
+      description: "Błąd w postaci Problem Details (RFC 9457), bez treści wyjątków i ścieżek na dysku."
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"
+  schemas:
+    Problem:
+      type: object
+      properties:
+        type:
+          type: string
+        title:
+          type: string
+        status:
+          type: integer
+        detail:
+          type: string
+    Variants:
+      type: object
+      required: [operator, release, feed_version, lines, variants]
+      properties:
+        operator:
+          type: string
+          examples: ["{{slug}}"]
+        release:
+          type: [string, "null"]
+        feed_version:
+          type: [string, "null"]
+        lines:
+          type: array
+          items:
+            type: object
+            required: [line, route_id, name, color, text_color]
+            properties:
+              line:
+                type: string
+              route_id:
+                type: string
+              name:
+                type: string
+              color:
+                type: [string, "null"]
+              text_color:
+                type: [string, "null"]
+        variants:
+          type: array
+          items:
+            type: object
+            required: [id, line, variant_no, direction, destination, stops, basic, basic_note, trips]
+            properties:
+              id:
+                type: string
+              line:
+                type: string
+              variant_no:
+                type: integer
+              direction:
+                type: integer
+                enum: [0, 1]
+              destination:
+                type: string
+              stops:
+                type: array
+                description: "Ciąg słupków z rejestru, z powtórzeniami."
+                items:
+                  type: string
+              basic:
+                type: boolean
+              basic_note:
+                type: [string, "null"]
+              trips:
+                type: object
+                description: "Liczba kursów z bieżącego wydania według typu dnia przewoźnika i razem (`total`)."
+                additionalProperties:
+                  type: integer
+    TripRegister:
+      type: object
+      properties:
+        operator:
+          type: string
+        register_sha256:
+          type: [string, "null"]
+        summary:
+          type: object
+        trips:
+          type: array
+          items:
+            type: object
+            properties:
+              key:
+                type: string
+              trip:
+                type: string
+              operator_trip_id:
+                type: [string, "null"]
+              block_id:
+                type: [string, "null"]
+              status:
+                type: string
+              successor:
+                type: [string, "null"]
+              replaced_on:
+                type: [string, "null"]
+    Status:
+      type: object
+      required: [ready, publisher, operators]
+      properties:
+        ready:
+          type: boolean
+        publisher:
+          type: string
+        operators:
+          type: object
+          additionalProperties:
+            type: object
+            properties:
+              ready:
+                type: boolean
+              release:
+                type: [string, "null"]
+              feed_version:
+                type: [string, "null"]
+              snapshot_age_s:
+                type: [number, "null"]
+              vehicles:
+                type: [object, "null"]
+              binding_levels:
+                type: [object, "null"]
+              gate:
+                type: [object, "null"]

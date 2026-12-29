@@ -1,0 +1,202 @@
+{
+  "window": {
+    "start": "2026-09-01",
+    "end": "2027-12-31",
+    "note": "Stałe okno ważności (8.3): okno liczone od dnia budowy dawało nowe wydanie każdej nocy."
+  },
+  "services": [
+    {
+      "id": "ROBOCZY",
+      "day_type": "R",
+      "weekdays": [1, 2, 3, 4, 5],
+      "school_only": false,
+      "note": "dzień roboczy"
+    },
+    {
+      "id": "ROBOCZY_SZKOLNY",
+      "day_type": "R",
+      "weekdays": [1, 2, 3, 4, 5],
+      "school_only": true,
+      "note": "kursy oznaczone w rozkładzie literą „s\" — tylko w dni nauki szkolnej"
+    },
+    {
+      "id": "SOBOTA",
+      "day_type": "S",
+      "weekdays": [6],
+      "school_only": false,
+      "note": "sobota"
+    },
+    {
+      "id": "NIEDZIELA",
+      "day_type": "N",
+      "weekdays": [7],
+      "school_only": false,
+      "note": "niedziela"
+    }
+  ],
+  "holidays": [
+    {
+      "date": "2026-11-01",
+      "name": "Wszystkich Świętych",
+      "timetable": "N",
+      "source": "ustawa o dniach wolnych od pracy; rozkład w święto (niedzielny) to założenie pierwszej implementacji, nie informacja przewoźnika"
+    },
+    {
+      "date": "2026-11-11",
+      "name": "Narodowe Święto Niepodległości",
+      "timetable": "N",
+      "source": "ustawa o dniach wolnych od pracy; rozkład w święto (niedzielny) to założenie pierwszej implementacji, nie informacja przewoźnika"
+    },
+    {
+      "date": "2026-12-24",
+      "name": "Wigilia Bożego Narodzenia",
+      "timetable": "N",
+      "source": "https://zkm.miastoilawa.pl/komunikacja-miejska/legenda-rozkladu-jazdy",
+      "until": "19:00"
+    },
+    {
+      "date": "2026-12-25",
+      "name": "Boże Narodzenie (pierwszy dzień)",
+      "timetable": null,
+      "source": "https://zkm.miastoilawa.pl/komunikacja-miejska/legenda-rozkladu-jazdy"
+    },
+    {
+      "date": "2026-12-26",
+      "name": "Boże Narodzenie (drugi dzień)",
+      "timetable": "N",
+      "source": "ustawa o dniach wolnych od pracy; rozkład w święto (niedzielny) to założenie pierwszej implementacji, nie informacja przewoźnika"
+    },
+    {
+      "date": "2026-12-31",
+      "name": "Sylwester",
+      "timetable": "S",
+      "until": "19:00",
+      "source": "https://zkm.miastoilawa.pl/aktualnosci/3977-wesolych-swiat-bozego-narodzenia-rozklad"
+    },
+    {
+      "date": "2027-01-01",
+      "name": "Nowy Rok",
+      "timetable": "N",
+      "source": "https://zkm.miastoilawa.pl/komunikacja-miejska/legenda-rozkladu-jazdy",
+      "from": "14:00"
+    },
+    {
+      "date": "2027-01-06",
+      "name": "Trzech Króli",
+      "timetable": "N",
+      "source": "ustawa o dniach wolnych od pracy; rozkład w święto (niedzielny) to założenie pierwszej implementacji, nie informacja przewoźnika"
+    },
+    {
+      "date": "2027-03-28",
+      "name": "Wielkanoc",
+      "timetable": null,
+      "source": "https://zkm.miastoilawa.pl/komunikacja-miejska/legenda-rozkladu-jazdy"
+    },
+    {
+      "date": "2027-03-29",
+      "name": "Poniedziałek Wielkanocny",
+      "timetable": "N",
+      "source": "ustawa o dniach wolnych od pracy; rozkład w święto (niedzielny) to założenie pierwszej implementacji, nie informacja przewoźnika"
+    },
+    {
+      "date": "2027-05-01",
+      "name": "Święto Pracy",
+      "timetable": "N",
+      "source": "ustawa o dniach wolnych od pracy; rozkład w święto (niedzielny) to założenie pierwszej implementacji, nie informacja przewoźnika"
+    },
+    {
+      "date": "2027-05-03",
+      "name": "Święto Konstytucji 3 Maja",
+      "timetable": "N",
+      "source": "ustawa o dniach wolnych od pracy; rozkład w święto (niedzielny) to założenie pierwszej implementacji, nie informacja przewoźnika"
+    },
+    {
+      "date": "2027-05-16",
+      "name": "Zesłanie Ducha Świętego",
+      "timetable": "N",
+      "source": "ustawa o dniach wolnych od pracy; rozkład w święto (niedzielny) to założenie pierwszej implementacji, nie informacja przewoźnika"
+    },
+    {
+      "date": "2027-05-27",
+      "name": "Boże Ciało",
+      "timetable": "N",
+      "source": "https://zkm.miastoilawa.pl/komunikacja-miejska/legenda-rozkladu-jazdy",
+      "from": "14:00"
+    },
+    {
+      "date": "2027-08-15",
+      "name": "Wniebowzięcie Najświętszej Maryi Panny",
+      "timetable": "N",
+      "source": "ustawa o dniach wolnych od pracy; rozkład w święto (niedzielny) to założenie pierwszej implementacji, nie informacja przewoźnika"
+    },
+    {
+      "date": "2027-11-01",
+      "name": "Wszystkich Świętych",
+      "timetable": "N",
+      "source": "ustawa o dniach wolnych od pracy; rozkład w święto (niedzielny) to założenie pierwszej implementacji, nie informacja przewoźnika"
+    },
+    {
+      "date": "2027-11-11",
+      "name": "Narodowe Święto Niepodległości",
+      "timetable": "N",
+      "source": "ustawa o dniach wolnych od pracy; rozkład w święto (niedzielny) to założenie pierwszej implementacji, nie informacja przewoźnika"
+    },
+    {
+      "date": "2027-12-24",
+      "name": "Wigilia Bożego Narodzenia",
+      "timetable": "N",
+      "source": "https://zkm.miastoilawa.pl/komunikacja-miejska/legenda-rozkladu-jazdy",
+      "until": "19:00"
+    },
+    {
+      "date": "2027-12-25",
+      "name": "Boże Narodzenie (pierwszy dzień)",
+      "timetable": null,
+      "source": "https://zkm.miastoilawa.pl/komunikacja-miejska/legenda-rozkladu-jazdy"
+    },
+    {
+      "date": "2027-12-26",
+      "name": "Boże Narodzenie (drugi dzień)",
+      "timetable": "N",
+      "source": "ustawa o dniach wolnych od pracy; rozkład w święto (niedzielny) to założenie pierwszej implementacji, nie informacja przewoźnika"
+    }
+  ],
+  "school_breaks": [
+    {
+      "name": "zimowa przerwa świąteczna",
+      "start": "2026-12-23",
+      "end": "2026-12-31",
+      "source": "rozporządzenie o organizacji roku szkolnego: 23–31 grudnia"
+    },
+    {
+      "name": "wiosenna przerwa świąteczna",
+      "start": "2027-03-25",
+      "end": "2027-03-30",
+      "source": "rozporządzenie o organizacji roku szkolnego: czwartek przed Wielkanocą do wtorku po"
+    },
+    {
+      "name": "wakacje letnie",
+      "start": "2027-06-26",
+      "end": "2027-08-31",
+      "source": "rozporządzenie o organizacji roku szkolnego: od dnia po najbliższym piątku po 20 czerwca do 31 sierpnia"
+    },
+    {
+      "name": "zimowa przerwa świąteczna",
+      "start": "2027-12-23",
+      "end": "2027-12-31",
+      "source": "rozporządzenie o organizacji roku szkolnego: 23–31 grudnia"
+    }
+  ],
+  "winter_holidays": [
+    {
+      "school_year": "2026/2027",
+      "voivodeship": "warmińsko-mazurskie",
+      "start": "2027-02-15",
+      "end": "2027-02-28",
+      "source": "komunikat MEN o terminach ferii w roku szkolnym 2026/2027 (trzecia tura: kujawsko-pomorskie, lubuskie, małopolskie, warmińsko-mazurskie, wielkopolskie, zachodniopomorskie)"
+    }
+  ],
+  "exceptions": [],
+  "source": "rejestr kalendarza pierwszej implementacji (zasiew 2026-12-27)",
+  "checked_at": "2026-12-27"
+}

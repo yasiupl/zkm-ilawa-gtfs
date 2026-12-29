@@ -1,0 +1,82 @@
+{
+  "shapes": [
+    {
+      "variant": "1_1_0",
+      "shape_id": "S1",
+      "points": [
+        [50, 20.0005],
+        [50, 20.0015],
+        [50, 20.003],
+        [50, 20.0045],
+        [50, 20.006],
+        [50, 20.0075],
+        [50, 20.0088]
+      ],
+      "source": "routing",
+      "fingerprint": {
+        "osm_extract": {
+          "file": "osm-old.osm",
+          "date": "2026-11-01",
+          "sha256": "290c14be42f00718ef0b244d865937ee3e2cf04fbec110e58ed954f683229288",
+          "bytes": 5814
+        },
+        "router": "fikstura",
+        "computed_at": "2026-11-15",
+        "passes": 0
+      },
+      "note": ""
+    },
+    {
+      "variant": "1_1_1",
+      "shape_id": "S2",
+      "points": [
+        [50, 20.0086],
+        [50, 20.0075],
+        [50, 20.006],
+        [50, 20.0045],
+        [50, 20.003],
+        [50, 20.0015],
+        [50, 20.0007]
+      ],
+      "source": "routing",
+      "fingerprint": {
+        "osm_extract": {
+          "file": "osm-old.osm",
+          "date": "2026-11-01",
+          "sha256": "290c14be42f00718ef0b244d865937ee3e2cf04fbec110e58ed954f683229288",
+          "bytes": 5814
+        },
+        "router": "fikstura",
+        "computed_at": "2026-11-15",
+        "passes": 0
+      },
+      "note": ""
+    },
+    {
+      "variant": "2_1_0",
+      "shape_id": "S3",
+      "points": [
+        [50.002, 20.0005],
+        [50.002, 20.0015],
+        [50.002, 20.003],
+        [50.002, 20.0045],
+        [50.002, 20.006],
+        [50.002, 20.0075],
+        [50.002, 20.0085]
+      ],
+      "source": "routing",
+      "fingerprint": {
+        "osm_extract": {
+          "file": "osm-old.osm",
+          "date": "2026-11-01",
+          "sha256": "290c14be42f00718ef0b244d865937ee3e2cf04fbec110e58ed954f683229288",
+          "bytes": 5814
+        },
+        "router": "fikstura",
+        "computed_at": "2026-11-15",
+        "passes": 0
+      },
+      "note": ""
+    }
+  ]
+}

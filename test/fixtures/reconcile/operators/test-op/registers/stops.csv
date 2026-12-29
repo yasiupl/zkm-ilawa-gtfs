@@ -1,0 +1,12 @@
+stop_id,stop_code,stop_name,stop_lat,stop_lon,location_type,parent_station,status,source,confirmations,checked_at,note
+001-01,001-01,Testowo Zachodnia,50.000060,20.000500,0,,ok,fikstura,1,2026-11-15,
+001-02,001-02,Testowo Zachodnia,49.999940,20.000700,0,,ok,fikstura,1,2026-11-15,
+002-01,002-01,Rynek,50.000060,20.002500,0,,ok,fikstura,1,2026-11-15,
+002-02,002-02,Rynek,49.999940,20.002700,0,,ok,fikstura,1,2026-11-15,
+003-01,003-01,Most,50.000060,20.006500,0,,ok,fikstura,1,2026-11-15,
+003-02,003-02,Most,49.999940,20.006300,0,,ok,fikstura,1,2026-11-15,
+004-01,004-01,Wschodnia,50.000060,20.008800,0,,ok,fikstura,1,2026-11-15,
+004-02,004-02,Wschodnia,49.999940,20.008600,0,,ok,fikstura,1,2026-11-15,
+011-01,011-01,Szkoła,50.002060,20.000500,0,,ok,fikstura,1,2026-11-15,
+012-01,012-01,Rynek,50.002060,20.003500,0,,sporny,fikstura,1,2026-11-15,dwa źródła różnią się o 150 m
+013-01,013-01,Park,50.002060,20.008500,0,,ok,fikstura,1,2026-11-15,

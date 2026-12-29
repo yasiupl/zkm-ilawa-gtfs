@@ -1,0 +1,32 @@
+{
+  "window": {
+    "start": "2026-09-01",
+    "end": "2027-08-31"
+  },
+  "services": [
+    {
+      "id": "ROBOCZY",
+      "day_type": "R",
+      "weekdays": [1, 2, 3, 4, 5],
+      "school_only": false
+    },
+    {
+      "id": "SOBOTA",
+      "day_type": "S",
+      "weekdays": [6],
+      "school_only": false
+    },
+    {
+      "id": "NIEDZIELA",
+      "day_type": "N",
+      "weekdays": [7],
+      "school_only": false
+    }
+  ],
+  "holidays": [],
+  "school_breaks": [],
+  "winter_holidays": [],
+  "exceptions": [],
+  "source": "fikstura",
+  "checked_at": "2026-11-15"
+}

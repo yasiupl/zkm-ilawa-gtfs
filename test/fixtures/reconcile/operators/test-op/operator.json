@@ -1,0 +1,110 @@
+{
+  "$schema": "../../../../../schemas/operator.schema.json",
+  "slug": "test-op",
+  "agency": {
+    "id": "TEST_OP",
+    "name": "Przewoźnik Testowy",
+    "full_name": "Przewoźnik Testowy — fikstura",
+    "url": "https://przewoznik.example/",
+    "timezone": "Europe/Warsaw",
+    "lang": "pl"
+  },
+  "service_day_start": "03:00:00",
+  "bbox": {
+    "min_lat": 49.98,
+    "max_lat": 50.02,
+    "min_lon": 19.98,
+    "max_lon": 20.03
+  },
+  "voivodeship": "mazowieckie",
+  "key": {
+    "scheme": "Z1",
+    "own_variant_range": [
+      32,
+      63
+    ]
+  },
+  "day_types": [
+    "R",
+    "S",
+    "N"
+  ],
+  "sources": {
+    "rozklad7xp": {
+      "base_url": "https://rozklad.example/maps",
+      "client_id": "TEST_CLIENT",
+      "interval_ms": 300,
+      "http": {
+        "timeout_ms": 20000,
+        "retries": 3,
+        "backoff_ms": 2000
+      },
+      "day_type_labels": {
+        "Roboczy": "R",
+        "Sobota": "S",
+        "Niedziela": "N"
+      },
+      "lp_day": {
+        "R": 1,
+        "S": 2,
+        "N": 3
+      },
+      "legend_rules": [
+        {
+          "pattern": "dni nauki szkolnej",
+          "meaning": "school"
+        }
+      ]
+    },
+    "epasazer": {
+      "base_url": "https://tablice.example/pass",
+      "carrier": "1",
+      "vehicles_interval_s": 8,
+      "messages_interval_s": 60,
+      "daily_at": "02:40",
+      "departures_days_ahead": 7,
+      "http": {
+        "timeout_ms": 10000,
+        "retries": 2,
+        "backoff_ms": 1000
+      },
+      "empty_value": " - ",
+      "stop_id": {
+        "pattern": "^(\\d{3})(\\d{2})$",
+        "format": "$1-$2"
+      },
+      "variant_id": {
+        "pattern": "^(?<line>[^_]+)_(?<variant>\\d+)_(?<direction>[01])$"
+      },
+      "max_delay_s": 7200
+    }
+  },
+  "names": {
+    "strip": [
+      "^Testowo,?\\s+"
+    ],
+    "replace": []
+  },
+  "vehicles": {
+    "frame_ttl_s": 120,
+    "side_number": "strip_leading_zeros",
+    "publish_plates": false
+  },
+  "service_hours": {
+    "from": "04:30",
+    "to": "23:30"
+  },
+  "thresholds": {
+    "stop_dispute_m": 100,
+    "control_tolerance_min": 1,
+    "approx_match_s": 150,
+    "regression_ratio": 0.15,
+    "confidence_days": 2,
+    "level3_alarm_ratio": 0.2,
+    "new_stop_max_track_m": 60
+  },
+  "attribution": {
+    "name": "Przewoźnik Testowy",
+    "url": "https://przewoznik.example/"
+  }
+}

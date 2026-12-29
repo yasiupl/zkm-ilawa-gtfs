@@ -1,0 +1,11 @@
+{
+  "$schema": "../../schemas/instance.schema.json",
+  "public_url": "http://localhost:8742",
+  "brand": "brand.json",
+  "operators": ["zkm-ilawa"],
+  "default_operator": "zkm-ilawa",
+  "dirs": { "raw": "../../dane/surowe", "releases": "../../dane/wydania", "rt": "../../dane/rt", "out": "../../dane/wyniki" },
+  "modules": { "siri": true, "netex": true },
+  "sunset": "2027-06-30",
+  "listen": { "host": "127.0.0.1", "port": 8742 }
+}

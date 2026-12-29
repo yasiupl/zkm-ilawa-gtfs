@@ -1,0 +1,62 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "registers/shapes.schema.json",
+  "title": "Rejestr przebiegów (shapes.json, SPEC 8.2)",
+  "description": "Geometria przebiegu wariantu z odciskiem wejścia (zasada 8). Budowa ją czyta i nie liczy — inaczej paczka zmieniałaby się każdej nocy wraz z mapą. Zmienia ją wyłącznie uzgadniacz (--apply) albo człowiek. Liczby punktów nie zapisujemy: to wartość wyliczona.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["shapes"],
+  "properties": {
+    "$schema": { "type": "string" },
+    "description": { "type": "string" },
+    "shapes": { "type": "array", "items": { "$ref": "#/$defs/shape" } }
+  },
+  "$defs": {
+    "shape": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["variant", "shape_id", "points", "source", "fingerprint", "note"],
+      "properties": {
+        "variant": { "type": "string", "minLength": 1 },
+        "shape_id": { "type": "string", "pattern": "^[A-Za-z0-9_-]+$", "description": "Identyfikator w shapes.txt — trwały, zapisany tutaj, nie nadawany po kolei przy budowie." },
+        "points": {
+          "type": "array",
+          "minItems": 2,
+          "items": {
+            "type": "array",
+            "prefixItems": [
+              { "type": "number", "minimum": -90, "maximum": 90 },
+              { "type": "number", "minimum": -180, "maximum": 180 }
+            ],
+            "minItems": 2,
+            "maxItems": 2
+          }
+        },
+        "source": { "type": "string", "enum": ["routing", "gps"], "description": "routing — trasowanie po ulicach; gps — ślady dorównane do ulic (od 5 przejazdów)." },
+        "fingerprint": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["osm_extract", "router", "computed_at", "passes"],
+          "properties": {
+            "osm_extract": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["date", "sha256"],
+              "properties": {
+                "file": { "type": "string" },
+                "date": { "type": "string", "format": "date" },
+                "sha256": { "type": "string", "pattern": "^[0-9a-f]{16,64}$", "description": "Skrót wycinka OSM (pierwsza implementacja zapisywała 16 pierwszych znaków)." },
+                "bytes": { "type": "integer", "minimum": 0 }
+              }
+            },
+            "router": { "type": "string", "minLength": 1 },
+            "computed_at": { "type": "string", "format": "date" },
+            "passes": { "type": "integer", "minimum": 0, "description": "Liczba przejazdów (śladów GPS), z których powstał przebieg; 0 przy trasowaniu." },
+            "segment_library_sha": { "type": "string", "pattern": "^[0-9a-f]{8,64}$" }
+          }
+        },
+        "note": { "type": "string" }
+      }
+    }
+  }
+}

@@ -1,0 +1,19 @@
+{
+  "description": "Schematy TIDES (Frictionless Table Schema) przypięte w repozytorium — test waliduje nimi tabele paczek TIDES (SPEC 11.9). Treść niezmieniona; zmiana wersji to świadoma aktualizacja tego katalogu.",
+  "origin": "kopie z repozytorium pierwszej implementacji (gałąź main, commit e9336747f3f144b9dfbee90661513f598b622a96), katalog automatyzacje/zkm/tides-spec/ — ostatnia zmiana katalogu: commit 002d97631e0f3ed3f189a4ca6258c4b68949f232 z 2026-12-07; pierwotnie specyfikacja TIDES (TIDES-transit/TIDES, MobilityData), profil tides-data-package, profile_version 0",
+  "pinned": "2026-12-09",
+  "sha256": {
+    "devices.schema.json": "38aa0057d48c670d3ccca250ba2d430eee01a15fb76775247e648f243648e037",
+    "fare_transactions.schema.json": "60890014c8ce5f19001dcc52c2d056da22ab17412f0c2a2e0a6c79e7a40e0d0f",
+    "operators.schema.json": "38c8ec8389a4fa0cb3d8a0682f23f25832a7b3320109d373058ffb85f3cf30e0",
+    "passenger_events.schema.json": "90485bd3ed5b7727ad56f9890e51b54c0364eb0e4100afae0f9fac1a3c2a37e6",
+    "station_activities.schema.json": "7b7aa6a9e9751f774aa998bbc828c8c3a427467688be9fa06dd27b0f92d6617c",
+    "stop_visits.schema.json": "74d8a4e44c6ce82e92a8ee458d46d575ed1b928a986b89ebfb37ffffdc9a64f6",
+    "tides.spec.json": "2b28308c889bc56c7b4a985ebfa3b23f30b976e295776c707d0f7a21041b22a0",
+    "train_cars.schema.json": "dabf1c6f6eee077f15599c0ee18505c62ceac809c600a5a2d9da0c8e699f844b",
+    "trips_performed.schema.json": "a81193e7c7f021c1c0b9b28211143be281cea35d5bcaede13e84fead692cfa57",
+    "vehicle_locations.schema.json": "b408bc61c0409db89ecdb9545a2323c02a098796056b4908fd95309eea28f5fa",
+    "vehicle_train_cars.schema.json": "29092d2e76daa7259dc27d8412be56b00d277d16eb318c296266a672cac05e5c",
+    "vehicles.schema.json": "ab1edd274b5ccf0b33550523878333a10454a96f308854e416ecf7050d605380"
+  }
+}

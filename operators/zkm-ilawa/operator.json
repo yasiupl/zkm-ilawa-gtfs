@@ -1,0 +1,129 @@
+{
+  "$schema": "../../schemas/operator.schema.json",
+  "slug": "zkm-ilawa",
+  "agency": {
+    "id": "ZKM_ILAWA",
+    "name": "ZKM Iława",
+    "full_name": "Zakład Komunikacji Miejskiej w Iławie",
+    "url": "https://zkm.ilawa.pl/",
+    "timezone": "Europe/Warsaw",
+    "lang": "pl"
+  },
+  "service_day_start": "03:00:00",
+  "bbox": {
+    "min_lat": 53.3,
+    "max_lat": 53.85,
+    "min_lon": 19.1,
+    "max_lon": 20.1
+  },
+  "voivodeship": "warmińsko-mazurskie",
+  "key": {
+    "scheme": "Z1",
+    "own_variant_range": [
+      32,
+      63
+    ]
+  },
+  "day_types": [
+    "R",
+    "S",
+    "N"
+  ],
+  "sources": {
+    "rozklad7xp": {
+      "base_url": "https://rozklad.com/maps",
+      "client_id": "ILAWA_ZKM",
+      "interval_ms": 300,
+      "http": {
+        "timeout_ms": 20000,
+        "retries": 3,
+        "backoff_ms": 2000
+      },
+      "day_type_labels": {
+        "Roboczy": "R",
+        "Sobota": "S",
+        "Niedziela": "N"
+      },
+      "lp_day": {
+        "R": 1,
+        "S": 2,
+        "N": 3
+      },
+      "legend_rules": [
+        {
+          "pattern": "dni nauki szkolnej",
+          "meaning": "school"
+        },
+        {
+          "pattern": "^do\\s",
+          "meaning": "short_destination"
+        },
+        {
+          "pattern": "^(przez|ul\\.)\\s",
+          "meaning": "via"
+        }
+      ]
+    },
+    "epasazer": {
+      "base_url": "https://ilawa.epasazer.pl:8446/ilsip/pass",
+      "carrier": "1",
+      "vehicles_interval_s": 8,
+      "messages_interval_s": 60,
+      "daily_at": "02:40",
+      "departures_days_ahead": 7,
+      "http": {
+        "timeout_ms": 10000,
+        "retries": 2,
+        "backoff_ms": 1000
+      },
+      "empty_value": " - ",
+      "stop_id": {
+        "pattern": "^(\\d{3})(\\d{2})$",
+        "format": "$1-$2"
+      },
+      "variant_id": {
+        "pattern": "^(?<line>[^_]+)_(?<variant>\\d+)_(?<direction>[01])$"
+      },
+      "max_delay_s": 7200
+    }
+  },
+  "names": {
+    "strip": [
+      "^Iława,?\\s+"
+    ],
+    "replace": [
+      {
+        "pattern": "\\bO(\\d)",
+        "with": "0$1"
+      }
+    ]
+  },
+  "vehicles": {
+    "frame_ttl_s": 120,
+    "side_number": "strip_leading_zeros",
+    "publish_plates": false
+  },
+  "service_hours": {
+    "from": "04:30",
+    "to": "23:30"
+  },
+  "thresholds": {
+    "stop_dispute_m": 100,
+    "control_tolerance_min": 1,
+    "approx_match_s": 150,
+    "regression_ratio": 0.15,
+    "confidence_days": 2,
+    "level3_alarm_ratio": 0.2,
+    "new_stop_max_track_m": 60
+  },
+  "attribution": {
+    "name": "ZKM Iława",
+    "url": "https://zkm.ilawa.pl/"
+  },
+  "legacy": {
+    "archive_source_aliases": {
+      "rozklad.com": "rozklad7xp",
+      "ilsip": "epasazer"
+    }
+  }
+}

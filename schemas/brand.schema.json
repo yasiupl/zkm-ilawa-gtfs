@@ -48,7 +48,8 @@
             "accent": { "type": "string", "pattern": "^#[0-9a-fA-F]{6}$" },
             "paper": { "type": "string", "pattern": "^#[0-9a-fA-F]{6}$" },
             "text": { "type": "string", "pattern": "^#[0-9a-fA-F]{6}$" },
-            "muted": { "type": "string", "pattern": "^#[0-9a-fA-F]{6}$" }
+            "muted": { "type": "string", "pattern": "^#[0-9a-fA-F]{6}$" },
+            "link": { "type": "string", "pattern": "^#[0-9a-fA-F]{6}$", "description": "Barwa odnośników; bez niej domyślna, czytelna na jasnym tle." }
           }
         },
         "logo": {

@@ -13,7 +13,8 @@ import { formatHms, parseHms } from '../src/lib/time.mjs';
 import { MODES, REAL_AVAILABLE, startFixtureServer } from './fixtures/server/harness.mjs';
 import { SLUG, CLOSED_DAY, EXAMPLE_BRAND, OTHER_BRAND, ACTIVE_KEY, REPLACED_KEY, ACTIVE_NUMBER, cleanup } from './fixtures/server/setup.mjs';
 
-const TEMPLATE = new URL('../src/server/openapi.yaml', import.meta.url);
+const TEMPLATES = { pl: new URL('../src/server/openapi.yaml', import.meta.url), en: new URL('../src/server/openapi.en.yaml', import.meta.url) };
+const POLISH = /[ąćęłńóśźżĄĆĘŁŃÓŚŹŻ]/;
 
 /** Ścieżki 1.0.0 (9.1, 9.2) i wycofywane (9.4), które opis musi zawierać. */
 const PATHS_100 = [
@@ -38,16 +39,35 @@ const FAMILIES = [
   'gtfs_raw_archive_last_write_age_seconds', 'gtfs_source_requests_total', 'gtfs_errors_total',
 ];
 
+/** Barwa `#rrggbb` → luminancja względna (WCAG 2). */
+function luminance(hex) {
+  const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255).map((v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4));
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+}
+function contrast(x, y) {
+  const [hi, lo] = [luminance(x), luminance(y)].sort((m, n) => n - m);
+  return (hi + 0.05) / (lo + 0.05);
+}
+/** `color-mix(in srgb, x share, y)` dla barw `#rrggbb`. */
+const mix = (x, share, y) => '#' + [1, 3, 5].map((i) => Math.round(parseInt(x.slice(i, i + 2), 16) * share + parseInt(y.slice(i, i + 2), 16) * (1 - share)).toString(16).padStart(2, '0')).join('');
+
 function concrete(p, release) {
   const v = { release, date: CLOSED_DAY, table: 'vehicle_locations', id: '02002', tripId: 'Z1-R-3-04-0-0600', file: 'stops.txt' };
   const out = p.replace(/\{(\w+)\}/g, (_, k) => v[k]);
   return p === '/siri/stop-monitoring' ? `${out}?MonitoringRef=020-02` : out;
 }
 
-test('szablon openapi.yaml parsuje się jako YAML (OpenAPI 3.1)', () => {
-  const doc = parse(fs.readFileSync(TEMPLATE, 'utf8'));
-  assert.match(doc.openapi, /^3\.1\./);
-  for (const p of [...PATHS_100, ...PATHS_DEPRECATED]) assert.ok(doc.paths[p], `szablon bez ${p}`);
+test('szablony opisu parsują się jako YAML (OpenAPI 3.1) i różnią się tylko językiem', () => {
+  const docs = Object.fromEntries(Object.entries(TEMPLATES).map(([lang, file]) => [lang, parse(fs.readFileSync(file, 'utf8'))]));
+  for (const [lang, doc] of Object.entries(docs)) {
+    assert.match(doc.openapi, /^3\.1\./);
+    for (const p of [...PATHS_100, ...PATHS_DEPRECATED]) assert.ok(doc.paths[p], `szablon ${lang} bez ${p}`);
+  }
+  // Teksty dla ludzi zastępujemy znacznikiem: ścieżki, parametry i pola mają być te same.
+  const TEXT = new Set(['title', 'summary', 'description']);
+  const shape = (v) => (Array.isArray(v) ? v.map(shape)
+    : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, TEXT.has(k) && typeof x === 'string' ? 'tekst' : shape(x)])) : v);
+  assert.deepEqual(shape(docs.en), shape(docs.pl));
 });
 
 for (const mode of MODES) {
@@ -133,38 +153,86 @@ for (const mode of MODES) {
       assert.ok((await a.get(`/${SLUG}/gtfs/static.zip`)).body.equals((await c.get(`/${SLUG}/gtfs/static.zip`)).body));
     });
 
+    test('dokumentacja: po polsku i po angielsku, z własnych plików, czytelne barwy', async () => {
+      // Szablon bez podstawień: nazwy przewoźnika i wydawcy mają prawo do polskich liter.
+      const english = fs.readFileSync(TEMPLATES.en, 'utf8').replace(/^(?:#[^\n]*\n)+/, '');
+      assert.deepEqual(english.split('\n').filter((l) => POLISH.test(l)), [], 'polski tekst w angielskim opisie');
+      const summary = async (query) => parse((await a.get(`/${SLUG}/openapi.yaml${query}`)).text()).paths['/gtfs/releases.json'].get.summary;
+      assert.match(await summary(''), POLISH);
+      assert.equal(await summary('?lang=pl'), await summary(''));
+      assert.equal(await summary('?lang=nie-ma'), await summary(''));
+      assert.doesNotMatch(await summary('?lang=en'), POLISH);
+      for (const [query, lang, other] of [['', 'pl', 'en'], ['?lang=en', 'en', 'pl']]) {
+        const page = (await a.get(`/${SLUG}/docs/${query}`)).text();
+        assert.ok(page.includes(`<html lang="${lang}">`));
+        assert.ok(page.includes(`data-spec="/${SLUG}/openapi.yaml?lang=${lang}"`));
+        assert.ok(page.includes(`href="/${SLUG}/docs/?lang=${other}"`), 'bez przełącznika języka');
+      }
+
+      for (const s of [a, c]) {
+        const res = await s.get(`/${SLUG}/docs/`);
+        const page = res.text();
+        const csp = res.headers['content-security-policy'];
+        assert.match(csp, /script-src 'self'(;|$)/);
+        assert.match(csp, /connect-src 'self'(;|$)/);
+        assert.ok(!/<script(?![^>]* src=)/.test(page), 'skrypt w treści strony nie zadziała przy tej polityce');
+        const used = [...page.matchAll(/(?:src|href)="(\/assets\/[^"]+)"/g)].map((m) => m[1]);
+        for (const name of ['swagger-ui.css', 'docs.css', 'portal.css', 'swagger-ui-bundle.js', 'docs.js']) {
+          assert.ok(used.some((u) => u.startsWith(`/assets/${name}?v=`)), `strona bez ${name}`);
+        }
+        for (const u of used) {
+          const file = await s.get(u);
+          assert.equal(file.status, 200, u);
+          assert.match(file.headers['content-type'], /^(text\/(css|javascript)|image\/)/, u);
+        }
+
+        const v = Object.fromEntries([...page.matchAll(/--(\w+):(#[0-9a-f]{6})/gi)].map((m) => [m[1], m[2]]));
+        const share = /--ground: color-mix\(in srgb, var\(--text\) (\d+)%, var\(--paper\)\)/.exec((await s.get('/assets/portal.css')).text())[1];
+        const ground = mix(v.text, share / 100, v.paper);
+        for (const [fg, bg, what] of [
+          [v.text, v.paper, 'tekst na karcie'], [v.text, ground, 'tekst na tle strony'],
+          [v.muted, v.paper, 'tekst pomocniczy na karcie'], [v.muted, ground, 'tekst pomocniczy na tle strony'],
+          [v.link, v.paper, 'odnośnik na karcie'], [v.link, ground, 'odnośnik na tle strony'],
+          [v.text, v.accent, 'przycisk'],
+        ]) assert.ok(contrast(fg, bg) >= 4.5, `${what}: ${fg} na ${bg} = ${contrast(fg, bg).toFixed(2)}`);
+      }
+      // Portal nie uruchamia skryptów, a pliki spoza katalogu nie wychodzą.
+      assert.ok(!/script-src/.test((await a.get('/')).headers['content-security-policy']));
+      for (const p of ['/assets/nie-ma.js', '/assets/THIRD-PARTY.md', '/assets/..%2fapp.mjs']) assert.equal((await a.get(p)).status, 404, p);
+    });
+
     test('v1/variants: kształt koordynatora, kursy z bieżącego wydania, zera dla wariantu bez kursów', async () => {
       const v = (await a.get(`/${SLUG}/v1/variants`)).json();
-      assert.deepEqual(Object.keys(v), ['operator', 'release', 'feed_version', 'lines', 'variants']);
+      assert.deepEqual(Object.keys(v), ['operator', 'release', 'feed_version', 'routes', 'variants']);
       assert.equal(v.release, a.inst.releaseName);
       assert.equal(v.feed_version, 'fv-test-1');
-      const l3 = v.lines.find((l) => l.line === '3');
-      assert.deepEqual(Object.keys(l3), ['line', 'route_id', 'name', 'color', 'text_color']);
-      const byId = new Map(v.variants.map((x) => [x.id, x]));
+      const l3 = v.routes.find((r) => r.route_id === 'L3');
+      assert.deepEqual(Object.keys(l3), ['route_id', 'route_short_name', 'route_long_name', 'route_color', 'route_text_color']);
+      const byId = new Map(v.variants.map((x) => [x.variant_id, x]));
       const v340 = byId.get('3_4_0');
-      assert.deepEqual(Object.keys(v340), ['id', 'line', 'variant_no', 'direction', 'destination', 'stops', 'basic', 'basic_note', 'trips']);
+      assert.deepEqual(Object.keys(v340), ['variant_id', 'route_id', 'route_short_name', 'variant_no', 'direction_id', 'trip_headsign', 'stop_ids', 'basic', 'basic_note', 'trip_count', 'trips_by_day_type']);
       assert.equal(v340.variant_no, 4);
-      assert.equal(v340.direction, 0);
-      assert.equal(v340.trips.R, 3);
-      assert.equal(v340.trips.S, 1);
-      assert.equal(v340.trips.N, 0);
-      assert.equal(v340.trips.total, 4);
+      assert.equal(v340.direction_id, 0);
+      assert.equal(v340.trips_by_day_type.R, 3);
+      assert.equal(v340.trips_by_day_type.S, 1);
+      assert.equal(v340.trips_by_day_type.N, 0);
+      assert.equal(v340.trip_count, 4);
       const v350 = byId.get('3_5_0');
-      assert.equal(v350.trips.total, 0);
-      assert.ok(Object.values(v350.trips).every((n) => n === 0));
-      assert.equal(v350.stops.filter((s) => s === '020-02').length, 2, '3_5_0: 020-02 dwa razy');
-      const only3 = (await a.get(`/${SLUG}/v1/variants?line=3`)).json();
-      assert.ok(only3.variants.length >= 2 && only3.variants.every((x) => x.line === '3'));
+      assert.equal(v350.trip_count, 0);
+      assert.ok(Object.values(v350.trips_by_day_type).every((n) => n === 0));
+      assert.equal(v350.stop_ids.filter((s) => s === '020-02').length, 2, '3_5_0: 020-02 dwa razy');
+      const only3 = (await a.get(`/${SLUG}/v1/variants?route_id=L3`)).json();
+      assert.ok(only3.variants.length >= 2 && only3.variants.every((x) => x.route_id === 'L3' && x.route_short_name === '3'));
     });
 
     test('v1/trip-register: numer przewoźnika wskazuje tylko kurs aktywny', async () => {
       const all = (await a.get(`/${SLUG}/v1/trip-register`)).json();
-      const replaced = all.trips.find((t) => t.key === REPLACED_KEY);
-      assert.equal(replaced.status, 'zastąpiony');
+      const replaced = all.trips.find((t) => t.trip_id === REPLACED_KEY);
+      assert.equal(replaced.status, 'replaced');
       assert.equal(replaced.successor, ACTIVE_KEY);
       const byNumber = (await a.get(`/${SLUG}/v1/trip-register?operator_trip_id=${ACTIVE_NUMBER}`)).json();
-      assert.deepEqual(byNumber.trips.map((t) => t.key), [ACTIVE_KEY]);
-      assert.equal(byNumber.trips[0].trip, `${SLUG}:${ACTIVE_KEY}`);
+      assert.deepEqual(byNumber.trips.map((t) => t.trip_id), [ACTIVE_KEY]);
+      assert.equal(byNumber.trips[0].status, 'active');
       const legacy = (await a.get(`/${SLUG}/v1/kursy?numer=${ACTIVE_NUMBER}`)).json();
       const rows = Object.values(legacy).find(Array.isArray);
       assert.deepEqual(rows.map((t) => t.klucz), [ACTIVE_KEY]);
@@ -206,26 +274,27 @@ for (const mode of MODES) {
       assert.ok(positioned.length >= 1, 'fikstura ma pojazdy w kanale');
       assert.equal(view.count, positioned.length);
       assert.equal(view.vehicles.length, positioned.length);
-      assert.equal(view.updated, vp.header.timestamp);
+      assert.equal(view.timestamp, vp.header.timestamp);
       for (const e of positioned) {
         const id = e.vehicle.vehicle?.id ?? e.id;
-        const v = view.vehicles.find((x) => x.id === id);
+        const v = view.vehicles.find((x) => x.vehicle_id === id);
         assert.ok(v, `pojazd ${id} w widoku`);
         const trip = e.vehicle.trip ?? {};
-        assert.equal(v.lat, e.vehicle.position.latitude);
-        assert.equal(v.lon, e.vehicle.position.longitude);
+        assert.equal(v.latitude, e.vehicle.position.latitude);
+        assert.equal(v.longitude, e.vehicle.position.longitude);
         assert.equal(v.trip_id, trip.trip_id ?? null);
         assert.equal(v.route_id, trip.route_id ?? null);
         assert.equal(v.direction_id, trip.direction_id ?? null);
-        assert.equal(v.start, trip.start_time ?? null);
+        assert.equal(v.start_time, trip.start_time ?? null);
         assert.equal(v.start_date, trip.start_date ?? null);
-        assert.equal(v.updated, e.vehicle.timestamp ?? null);
+        assert.equal(v.timestamp, e.vehicle.timestamp ?? null);
         assert.equal(v.delay, delays.get(id) ?? null);
         assert.equal(v.trip_source, trip.trip_id ? 'schedule' : null);
-        assert.equal(v.line, trip.route_id ? routes.get(trip.route_id)?.route_short_name ?? null : null);
-        assert.equal(v.headsign, trip.trip_id ? trips.get(trip.trip_id)?.trip_headsign ?? null : null);
-        assert.equal(v.end, trip.trip_id && ends.has(trip.trip_id) ? formatHms(ends.get(trip.trip_id)) : null);
-        assert.deepEqual(v.next_stop, e.vehicle.stop_id ? { id: e.vehicle.stop_id, name: stops.get(e.vehicle.stop_id)?.stop_name ?? null } : null);
+        assert.equal(v.route_short_name, trip.route_id ? routes.get(trip.route_id)?.route_short_name ?? null : null);
+        assert.equal(v.trip_headsign, trip.trip_id ? trips.get(trip.trip_id)?.trip_headsign ?? null : null);
+        assert.equal(v.end_time, trip.trip_id && ends.has(trip.trip_id) ? formatHms(ends.get(trip.trip_id)) : null);
+        assert.equal(v.stop_id, e.vehicle.stop_id ?? null);
+        assert.equal(v.stop_name, e.vehicle.stop_id ? stops.get(e.vehicle.stop_id)?.stop_name ?? null : null);
       }
     });
   });
@@ -239,9 +308,9 @@ test('v1/variants na wydaniu referencyjnym: 3_4_0 = R 11, S 6, N 3', { skip: !(R
   fs.symlinkSync(REF, path.join(releasesRoot, SLUG));
   const s = await startFixtureServer({ mode: 'stub', instance: { releasesRoot } });
   try {
-    const v = (await s.get(`/${SLUG}/v1/variants?line=3`)).json();
-    const v340 = v.variants.find((x) => x.id === '3_4_0');
-    assert.deepEqual({ R: v340.trips.R, S: v340.trips.S, N: v340.trips.N, total: v340.trips.total }, { R: 11, S: 6, N: 3, total: 20 });
+    const v = (await s.get(`/${SLUG}/v1/variants?route_id=L3`)).json();
+    const v340 = v.variants.find((x) => x.variant_id === '3_4_0');
+    assert.deepEqual({ R: v340.trips_by_day_type.R, S: v340.trips_by_day_type.S, N: v340.trips_by_day_type.N, total: v340.trip_count }, { R: 11, S: 6, N: 3, total: 20 });
   } finally {
     await s.close();
     cleanup(releasesRoot);

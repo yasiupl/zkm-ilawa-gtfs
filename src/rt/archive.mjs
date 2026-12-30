@@ -10,15 +10,16 @@
 // chwili niezmienny: nic tu nie dopisuje do zamkniętej doby i nic nie kasuje danych (NF8) —
 // zamknięcie to zapis `.gz` obok i dopiero po nim usunięcie postaci niespakowanej.
 //
-// Kształt wiersza jest nadzbiorem dotychczasowego (`t`, `pojazdy: [...]`), schemat:
-// `schemas/rt-archive.schema.json`.
+// Kształt wiersza opisuje `schemas/rt-archive.schema.json`: nazwy pól są z GTFS i GTFS-RT. Doby
+// w poprzednim kształcie (`v: 1`) przelicza przy starcie serwera `upgrade.mjs`; czytanie ich wprost
+// jest błędem, nie pustym wynikiem.
 import fs from 'node:fs';
 import path from 'node:path';
 import zlib from 'node:zlib';
-import { qualify } from '../key.mjs';
 import { serviceDayOf } from '../lib/time.mjs';
+import { keyLine } from './schedule.mjs';
 
-export const ROW_VERSION = 1;
+export const ROW_VERSION = 2;
 const DAY_FILE = /^(\d{4}-\d{2}-\d{2})\.jsonl(\.gz)?$/;
 
 const seconds = (ms) => Math.floor(ms / 1000);
@@ -27,56 +28,54 @@ const orNull = (v) => (v === undefined ? null : v);
 /**
  * Wiersz archiwum z wyniku wiązania jednego pojazdu.
  * @param {{vehicle: object, binding: object, next: object|null}} entry  `next` — wizyta następnego słupka na kursie
- * @param {{fetchedMs: number, slug: string}} ctx
+ * @param {{fetchedMs: number, schedule: object|null}} ctx
  */
-export function archiveRow({ vehicle: v, binding: b, next }, { fetchedMs, slug }) {
+export function archiveRow({ vehicle: v, binding: b, next }, { fetchedMs, schedule }) {
   const bound = b.level !== null;
   return {
     v: ROW_VERSION,
     service_date: b.serviceDate,
-    trip: bound ? qualify(slug, b.tripId) : null,
+    trip_id: bound ? b.tripId : null,
     level: b.level,
     reason: b.reason,
-    vehicle: v.side,
-    line: orNull(v.line),
-    variant: orNull(v.variantId),
-    task: orNull(v.task),
-    brigade: orNull(v.brigade),
-    lat: Number.isFinite(v.lat) ? v.lat : null,
-    lon: Number.isFinite(v.lon) ? v.lon : null,
+    vehicle_id: v.side,
+    route_id: routeIdOf(schedule, { tripId: bound ? b.tripId : null, line: v.line }),
+    route_short_name: orNull(v.line),
+    variant_id: orNull(v.variantId),
+    operator_trip_id: orNull(v.task),
+    block_id: orNull(v.brigade),
+    latitude: Number.isFinite(v.lat) ? v.lat : null,
+    longitude: Number.isFinite(v.lon) ? v.lon : null,
     delay: Number.isInteger(v.delaySec) ? v.delaySec : null,
     delay_rejected: Boolean(v.delayRejected),
-    next_stop: orNull(v.nextStopId),
-    next_stop_seq: next ? next.seq : null,
-    planned_start: b.plannedStart,
+    stop_id: orNull(v.nextStopId),
+    current_stop_sequence: next ? next.seq : null,
+    reported_start_time: b.plannedStart,
     start_time: bound ? b.startTime : null,
-    read_ms: v.readMs,
+    timestamp: seconds(v.readMs),
     fetched_ms: fetchedMs,
-    // Zgodność z dotychczasowym archiwum: jeden pojazd w tablicy `pojazdy`.
-    t: seconds(fetchedMs),
-    pojazdy: [{
-      pojazd: v.side,
-      linia: orNull(v.line),
-      wariant: orNull(v.variantId),
-      zadanie: orNull(v.task),
-      brygada: orNull(v.brigade),
-      kurs: bound ? b.tripId : null,
-      poziomWiazania: b.level,
-      zrodloKursu: bound ? 'schedule' : null,
-      lat: Number.isFinite(v.lat) ? v.lat : null,
-      lon: Number.isFinite(v.lon) ? v.lon : null,
-      odchylka: Number.isInteger(v.delaySec) ? v.delaySec : null,
-      nastepny: orNull(v.nextStopId),
-      wRuchu: true,
-      odczyt: seconds(v.readMs),
-    }],
   };
 }
 
-/** Klucz powtórzenia: ten sam pojazd i ten sam czas odczytu. */
-export const readingKey = (row) => `${row.vehicle}|${row.read_ms}`;
+/** `route_id` z wydania: linia związanego kursu, a bez kursu — linia podana przez pojazd. */
+export function routeIdOf(schedule, { tripId, line }) {
+  if (!schedule) return null;
+  if (tripId !== null) return schedule.trips.get(tripId)?.route_id ?? null;
+  const key = keyLine(line);
+  return key ? schedule.routeByLine.get(key) ?? null : null;
+}
 
-/** Wiersze z treści pliku archiwum (`.jsonl` albo `.jsonl.gz`). */
+/** Klucz powtórzenia: ten sam pojazd i ten sam czas odczytu. */
+export const readingKey = (row) => `${row.vehicle_id}|${row.timestamp}`;
+
+/** Wiersze w bieżącym kształcie; inny kształt przerywa czytanie (doba wymaga przeliczenia). */
+export function currentRows(rows, where = 'archiwum RT') {
+  const other = rows.find((r) => r.v !== ROW_VERSION);
+  if (other) throw new Error(`${where}: wiersz w kształcie v${other.v}, czytamy v${ROW_VERSION} (doby przelicza serwer przy starcie)`);
+  return rows;
+}
+
+/** Wiersze z treści pliku archiwum (`.jsonl` albo `.jsonl.gz`), w dowolnym kształcie. */
 export function parseArchive(buf, { gz = false } = {}) {
   const text = (gz ? zlib.gunzipSync(buf) : buf).toString('utf8');
   const rows = [];
@@ -138,7 +137,7 @@ export function openRtArchive(dir, { profile }) {
     if (s) return s;
     s = { seen: new Set(), rows: 0 };
     if (fs.existsSync(plain(d))) {
-      for (const row of parseArchive(plainBuffer(d))) {
+      for (const row of currentRows(parseArchive(plainBuffer(d)), d)) {
         s.seen.add(readingKey(row));
         s.rows++;
       }
@@ -147,7 +146,7 @@ export function openRtArchive(dir, { profile }) {
     return s;
   }
 
-  const dayOfRow = (row) => serviceDayOf(row.read_ms, profile.tz, profile.dayStartSecs);
+  const dayOfRow = (row) => serviceDayOf(row.timestamp * 1000, profile.tz, profile.dayStartSecs);
 
   /**
    * Dopisuje nowe odczyty (jeden zapis na dobę). Powtórzenia pomija; odczytów doby już
@@ -233,6 +232,11 @@ export function openRtArchive(dir, { profile }) {
 
   /** Wiersze doby (zamkniętej albo otwartej); brak pliku — pusta lista. */
   function readRows(d) {
+    return currentRows(readAnyRows(d), d);
+  }
+
+  /** Wiersze doby w kształcie, w jakim leżą na dysku (dla przeliczenia, `upgrade.mjs`). */
+  function readAnyRows(d) {
     if (isClosed(d)) return parseArchive(fs.readFileSync(packed(d)), { gz: true });
     if (fs.existsSync(plain(d))) return parseArchive(plainBuffer(d));
     return [];
@@ -261,6 +265,7 @@ export function openRtArchive(dir, { profile }) {
     append,
     closeDay,
     readRows,
+    readAnyRows,
     dayInfo,
     dayOfRow,
     fileOf: (d) => (/^\d{4}-\d{2}-\d{2}$/.test(String(d)) && isClosed(d) ? packed(d) : null),

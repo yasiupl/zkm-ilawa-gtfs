@@ -78,7 +78,7 @@ export function readObservationLogs(dir, { from = null, to = null, operator = nu
 function minimalCheck(log) {
   const errors = [];
   if (!log || typeof log !== 'object') return ['to nie jest obiekt'];
-  if (log.v !== 1) errors.push(`nieznana wersja ${log.v}`);
+  if (log.v !== 2) errors.push(`nieznana wersja ${log.v}`);
   if (!/^\d{4}-\d{2}-\d{2}$/.test(String(log.service_date))) errors.push('brak service_date');
   if (!Array.isArray(log.journeys)) errors.push('brak listy journeys');
   return errors;

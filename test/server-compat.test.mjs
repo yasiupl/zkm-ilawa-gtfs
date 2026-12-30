@@ -175,18 +175,17 @@ for (const mode of MODES) {
       assert.match(tides.text(), /^location_ping_id,/);
     });
 
-    test('ścieżki 1.0.0 zachowują dotychczasowe pola', async () => {
+    test('ścieżki 1.0.0 mają angielskie pola', async () => {
       const archive = (await s.get(`/${SLUG}/gtfs-rt/archive`)).json();
-      for (const k of ['wlaczone', 'dni', 'od', 'do', 'bajtow']) assert.ok(k in archive, `gtfs-rt/archive.${k}`);
+      for (const k of ['enabled', 'service_dates', 'from', 'to', 'bytes']) assert.ok(k in archive, `gtfs-rt/archive.${k}`);
       const days = (await s.get(`/${SLUG}/v1/history/days`)).json();
-      for (const k of ['dni', 'od', 'do']) assert.ok(k in days, `v1/history/days.${k}`);
+      for (const k of ['day_count', 'from', 'to']) assert.ok(k in days, `v1/history/days.${k}`);
       const st = (await s.get(`/${SLUG}/status`)).json();
       assert.equal(st.ok, true);
-      for (const k of ['total', 'inService']) assert.equal(typeof st.vehicles[k], 'number', `status.vehicles.${k}`);
-      assert.equal(typeof st.matched.schedule, 'number');
+      for (const k of ['vehicle_count', 'in_service_count', 'bound_count', 'unbound_count']) assert.equal(typeof st.realtime[k], 'number', `status.realtime.${k}`);
       const releases = (await s.get(`/${SLUG}/gtfs/releases.json`)).json();
-      assert.equal(releases.aktualne, s.inst.releaseName);
-      assert.ok(releases.wydania.every((w) => w.url === `${PUB}/gtfs/releases/${w.wersja}.zip`));
+      assert.equal(releases.current, s.inst.releaseName);
+      assert.ok(releases.releases.every((w) => w.url === `${PUB}/gtfs/releases/${w.release}.zip`));
     });
 
     test('strona /komunikacja/ (z innego pochodzenia): warianty, pojazdy, status', async () => {
@@ -203,10 +202,10 @@ for (const mode of MODES) {
       assert.equal(variants.operator, SLUG);
       assert.equal(variants.release, s.inst.releaseName);
       const vehicles = (await s.get(`/${SLUG}/v1/vehicles`, origin)).json();
-      assert.equal(typeof vehicles.updated, 'number');
+      assert.equal(typeof vehicles.timestamp, 'number');
       assert.ok(vehicles.vehicles.length >= 1);
       for (const v of vehicles.vehicles) {
-        for (const k of ['id', 'line', 'headsign', 'lat', 'lon', 'delay', 'trip_id', 'trip_source', 'next_stop', 'start', 'end', 'updated', 'in_service']) assert.ok(k in v, `vehicles[].${k}`);
+        for (const k of ['vehicle_id', 'route_id', 'route_short_name', 'trip_id', 'trip_headsign', 'latitude', 'longitude', 'delay', 'trip_source', 'stop_id', 'stop_name', 'start_time', 'end_time', 'timestamp', 'in_service']) assert.ok(k in v, `vehicles[].${k}`);
       }
       const docs = await s.get(`/${SLUG}/docs`);
       assert.equal(docs.status, 308);

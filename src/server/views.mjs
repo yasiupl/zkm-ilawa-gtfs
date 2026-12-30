@@ -8,6 +8,7 @@
 import { parseKey, qualify } from '../key.mjs';
 import { formatHms, isoLocal, serviceTimeToEpochMs, epochMsToServiceTime, compactDate } from '../lib/time.mjs';
 import { PROGRAM } from '../version.mjs';
+import { REGISTER_STATUS } from './keys.mjs';
 
 const byLine = (a, b) => String(a).localeCompare(String(b), 'pl', { numeric: true });
 const lineKey = (line) => String(line ?? '').replaceAll('-', '');
@@ -78,55 +79,61 @@ export function variantTripCounts(op) {
   });
 }
 
+const byDayType = ({ total, ...dayTypes }) => dayTypes;
+
 /** `v1/variants` (9.2) — rejestr linii i wariantów z liczbą kursów z bieżącego wydania. */
-export function variantsView(op, { line = null } = {}) {
+export function variantsView(op, { routeId = null } = {}) {
   const base = op.memo('v1-variants', () => {
     const { counts } = variantTripCounts(op);
+    const routeOf = new Map([...(op.registers?.lines?.values() ?? [])].map((l) => [l.line, l.route_id]));
     return {
       operator: op.slug,
       release: op.release?.name ?? null,
       feed_version: op.release?.feedVersion ?? null,
-      lines: [...(op.registers?.lines?.values() ?? [])].map((l) => ({
-        line: l.line, route_id: l.route_id, name: l.name ?? '', color: l.color ?? null, text_color: l.text_color ?? null,
+      routes: [...(op.registers?.lines?.values() ?? [])].map((l) => ({
+        route_id: l.route_id, route_short_name: l.line, route_long_name: l.name ?? '', route_color: l.color ?? null, route_text_color: l.text_color ?? null,
       })),
       variants: [...(op.registers?.variants?.values() ?? [])].map((v) => ({
-        id: v.id,
-        line: v.line,
+        variant_id: v.id,
+        route_id: routeOf.get(v.line) ?? null,
+        route_short_name: v.line,
         variant_no: v.variant_no,
-        direction: v.direction,
-        destination: v.destination,
-        stops: [...v.stops],
+        direction_id: v.direction,
+        trip_headsign: v.destination,
+        stop_ids: [...v.stops],
         basic: !!v.basic,
         basic_note: v.basic_note ?? null,
-        trips: counts.get(v.id),
+        trip_count: counts.get(v.id).total,
+        trips_by_day_type: byDayType(counts.get(v.id)),
       })),
     };
   });
-  if (line === null) return base;
-  return { ...base, lines: base.lines.filter((l) => l.line === line), variants: base.variants.filter((v) => v.line === line) };
+  if (routeId === null) return base;
+  return { ...base, routes: base.routes.filter((r) => r.route_id === routeId), variants: base.variants.filter((v) => v.route_id === routeId) };
 }
 
 /**
  * `v1/trip-register` (9.2) — migawka kursów. `operator_trip_id` zwraca wyłącznie klucze
  * aktywne (6.6): wpisy zastąpione są w rejestrze po to, żeby czytać historię.
  */
-export function tripRegisterView(op, { operatorTripId = null, key = null, line = null, dayType = null } = {}) {
-  if (operatorTripId === null && key === null && line === null && dayType === null) {
+export function tripRegisterView(op, { operatorTripId = null, tripId = null, routeId = null, dayType = null } = {}) {
+  if (operatorTripId === null && tripId === null && routeId === null && dayType === null) {
     return op.memo('v1-trip-register', () => tripRegisterOf(op, {}));
   }
-  return tripRegisterOf(op, { operatorTripId, key, line, dayType });
+  return tripRegisterOf(op, { operatorTripId, tripId, routeId, dayType });
 }
 
-function tripRegisterOf(op, { operatorTripId = null, key = null, line = null, dayType = null }) {
+function tripRegisterOf(op, { operatorTripId = null, tripId = null, routeId = null, dayType = null }) {
   const all = [...(op.registers?.trips?.values() ?? [])];
   let trips = all;
   if (operatorTripId !== null) trips = trips.filter((t) => t.status === 'aktywny' && String(t.operator_trip_id ?? '') === operatorTripId);
-  if (key !== null) trips = trips.filter((t) => t.key === key);
-  if (line !== null || dayType !== null) {
+  if (tripId !== null) trips = trips.filter((t) => t.key === tripId);
+  if (routeId !== null || dayType !== null) {
+    const lines = new Set([...(op.registers?.lines?.values() ?? [])].filter((l) => l.route_id === routeId).map((l) => lineKey(l.line)));
     trips = trips.filter((t) => {
       try {
         const k = parseKey(t.key);
-        return (line === null || k.line === lineKey(line)) && (dayType === null || k.dayType === dayType);
+        return (routeId === null || lines.has(k.line)) && (dayType === null || k.dayType === dayType);
       } catch {
         return false;
       }
@@ -137,12 +144,12 @@ function tripRegisterOf(op, { operatorTripId = null, key = null, line = null, da
     operator: op.slug,
     register_sha256: op.registers?.hashes?.['trips.json'] ?? null,
     summary: {
-      trips: all.length,
-      active: active.length,
-      with_operator_trip_id: active.filter((t) => t.operator_trip_id).length,
-      with_block_id: active.filter((t) => t.block_id).length,
+      trip_count: all.length,
+      active_count: active.length,
+      with_operator_trip_id_count: active.filter((t) => t.operator_trip_id).length,
+      with_block_id_count: active.filter((t) => t.block_id).length,
     },
-    trips: trips.map((t) => ({ ...t, trip: qualify(op.slug, t.key) })),
+    trips: trips.map(({ key, status, confirmations, ...t }) => ({ trip_id: key, ...t, confirmation_count: confirmations ?? null, status: REGISTER_STATUS[status] ?? status })),
   };
 }
 
@@ -424,17 +431,18 @@ export function operatorStatus(op, nowMs, { log, modules } = {}) {
       result: op.snapshot.attempt.result ?? null,
       at: Number.isFinite(op.snapshot.attempt.t_ms) ? isoLocal(op.snapshot.attempt.t_ms, op.profile.tz) : null,
     } : null,
-    vehicles: stats?.vehicles ?? null,
+    bound_count: stats?.vehicles?.bound ?? null,
+    unbound_count: stats?.vehicles?.unbound ?? null,
     binding_levels: stats?.levels ?? null,
-    binding_conflicts_total: stats?.conflicts_total ?? null,
-    calendar_mismatch: stats?.calendar_mismatch ?? null,
+    binding_conflict_count: stats?.conflicts_total ?? null,
+    calendar_mismatch: Number.isFinite(stats?.calendar_mismatch) ? stats.calendar_mismatch > 0 : null,
     delay_s: stats?.delay ?? null,
     service_date: op.serviceDay(nowMs),
     day_type: op.dayTypeOf(op.serviceDay(nowMs)),
     gate: nightly ? {
       passed: nightly.gate_passed ?? null,
-      findings: nightly.findings ?? null,
-      build_end: Number.isFinite(nightly.build_end_ms) ? isoLocal(nightly.build_end_ms, op.profile.tz) : null,
+      finding_counts: nightly.findings ?? null,
+      ended_at: Number.isFinite(nightly.build_end_ms) ? isoLocal(nightly.build_end_ms, op.profile.tz) : null,
       feed_version: nightly.feed_version ?? null,
       release: nightly.release ?? null,
     } : null,
@@ -442,7 +450,7 @@ export function operatorStatus(op, nowMs, { log, modules } = {}) {
   };
 }
 
-/** Liczba pojazdów w surowej odpowiedzi migawki (dotychczasowe `vehicles.total`). */
+/** Liczba pojazdów w surowej odpowiedzi migawki. */
 function rawVehicleCount(op) {
   const body = op.snapshot?.vehicles?.body;
   return Array.isArray(body) ? body.length : 0;
@@ -450,19 +458,18 @@ function rawVehicleCount(op) {
 
 /**
  * `status` instancji (13.4, CONTRACTS 11) z polami dotychczasowej odpowiedzi dla przewoźnika
- * `focus` (z prefiksu adresu albo domyślnego) — strona danych wydawcy czyta z niej
- * `vehicles.inService`, `vehicles.total` i `matched.schedule`.
+ * `focus` (z prefiksu adresu albo domyślnego).
  */
 export function statusView({ cfg, operators, focus, nowMs, log }) {
-  const modules = { siri: !!cfg.instance.modules.siri, netex: !!cfg.instance.modules.netex };
+  const enabled = { siri: !!cfg.instance.modules.siri, netex: !!cfg.instance.modules.netex };
+  const modules = Object.keys(enabled).filter((name) => enabled[name]);
   const ops = {};
   for (const op of operators.values()) ops[op.slug] = operatorStatus(op, nowMs, { log, modules });
   const ready = Object.values(ops).every((o) => o.ready);
   const f = focus;
   const fs = ops[f.slug];
-  const levels = fs.binding_levels ?? {};
-  const bound = fs.vehicles?.bound ?? 0;
-  const unbound = fs.vehicles?.unbound ?? 0;
+  const bound = fs.bound_count ?? 0;
+  const unbound = fs.unbound_count ?? 0;
   const releasesIndex = f.releasesIndex?.() ?? null;
   return {
     ready,
@@ -471,35 +478,29 @@ export function statusView({ cfg, operators, focus, nowMs, log }) {
     program: PROGRAM,
     now: isoLocal(nowMs, f.profile.tz),
     operators: ops,
-    // ——— dotychczasowe pola (9.4: kształt to nadzbiór dotychczasowego), dla `operator` ———
+    // ——— szczegóły przewoźnika `operator` ———
     operator: f.slug,
     ok: true,
     brand: { publisher: cfg.brand.name, official: !!cfg.brand.official, attribution: attribution(cfg.brand, f.profile) },
-    vehicles: { total: rawVehicleCount(f), inService: bound + unbound, ageSec: fs.snapshot_age_s === null ? null : Math.round(fs.snapshot_age_s) },
-    matched: {
-      inService: bound + unbound,
-      schedule: bound,
-      live: 0,
-      none: unbound,
-      poziomy: { 1: levels['1'] ?? 0, 2: levels['2'] ?? 0, 3: levels['3'] ?? 0 },
-    },
+    realtime: { vehicle_count: rawVehicleCount(f), in_service_count: bound + unbound, bound_count: bound, unbound_count: unbound, snapshot_age_s: fs.snapshot_age_s },
     schedule: {
       loaded: !!f.release,
       release: f.release?.name ?? null,
-      publisher: f.gtfs?.feedInfo?.feed_publisher_name ?? null,
+      feed_publisher_name: f.gtfs?.feedInfo?.feed_publisher_name ?? null,
       feed_version: f.release?.feedVersion ?? null,
-      valid: validRange(f),
-      stops: f.gtfs?.stops.size ?? 0,
-      routes: f.gtfs?.routes.size ?? 0,
-      trips: f.gtfs?.trips.size ?? 0,
-      services: f.gtfs ? [...f.gtfs.services.keys()] : [],
-      services_today: f.gtfs ? [...f.gtfs.servicesOn(fs.service_date)] : [],
-      loaded_at: fs.release_loaded_at,
+      feed_start_date: f.gtfs?.feedInfo?.feed_start_date || null,
+      feed_end_date: f.gtfs?.feedInfo?.feed_end_date || null,
+      stop_count: f.gtfs?.stops.size ?? 0,
+      route_count: f.gtfs?.routes.size ?? 0,
+      trip_count: f.gtfs?.trips.size ?? 0,
+      service_ids: f.gtfs ? [...f.gtfs.services.keys()] : [],
+      service_ids_today: f.gtfs ? [...f.gtfs.servicesOn(fs.service_date)] : [],
+      release_loaded_at: fs.release_loaded_at,
     },
-    dayTypeToday: fs.day_type,
-    releases: releasesIndex ? { wydan: releasesIndex.wydan ?? releasesIndex.wydania?.length ?? null, aktualne: releasesIndex.aktualne ?? null } : null,
-    siri: { wlaczone: modules.siri, profil: 'SIRI-Lite (CEN/TS 15531)', sciezki: [`/${f.slug}/siri/vehicle-monitoring`, `/${f.slug}/siri/stop-monitoring`], wlasnyStan: false },
-    netex: { wlaczone: modules.netex, profil: 'NeTEx (CEN/TS 16614), profil minimalny', sciezka: `/${f.slug}/netex.zip` },
+    day_type: fs.day_type,
+    release_index: releasesIndex ? { count: releasesIndex.wydan ?? releasesIndex.wydania?.length ?? null, current: releasesIndex.aktualne ?? null } : null,
+    siri: { enabled: enabled.siri, profile: 'SIRI-Lite (CEN/TS 15531)', paths: [`/${f.slug}/siri/vehicle-monitoring`, `/${f.slug}/siri/stop-monitoring`], own_state: false },
+    netex: { enabled: enabled.netex, profile: 'NeTEx (CEN/TS 16614), profil minimalny', path: `/${f.slug}/netex.zip` },
   };
 }
 

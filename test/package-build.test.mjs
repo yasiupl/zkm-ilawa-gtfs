@@ -214,15 +214,24 @@ test('GeoJSON: każdy słupek osobnym punktem w prostokącie przewoźnika, przeb
     assert.ok(lat >= bbox.min_lat && lat <= bbox.max_lat && lon >= bbox.min_lon && lon <= bbox.max_lon, f.id);
   }
   assert.equal(new Set(stops.features.map((f) => f.id)).size, 102);
+  const routeRows = new Map(parseCsv(g.files.find((f) => f.name === 'routes.txt').data).map((r) => [r.route_id, r]));
+  for (const { properties: p } of stops.features) {
+    assert.deepEqual(p.route_short_names, p.route_ids.map((id) => routeRows.get(id).route_short_name), p.stop_id);
+    assert.equal(p.terminus_only, p.route_ids.length === 0, p.stop_id);
+  }
+  for (const { properties: p } of routes.features) {
+    const r = routeRows.get(p.route_id);
+    assert.deepEqual([p.route_short_name, p.route_long_name ?? '', p.route_color ?? ''], [r.route_short_name, r.route_long_name, r.route_color], p.route_id);
+  }
   assert.equal(stops.features.filter((f) => f.properties.disputed).length, 2);
   assert.equal(routes.features.length, 27);
   for (const f of routes.features) {
     assert.equal(f.geometry.type, 'LineString');
     assert.ok(f.geometry.coordinates.length >= 2);
-    assert.ok(registers.variants.has(f.properties.variant), f.id);
+    assert.ok(registers.variants.has(f.properties.variant_id), f.id);
   }
-  assert.equal(routes.features.reduce((n, f) => n + f.properties.trips, 0), 347);
-  const lines = routes.features.map((f) => f.properties.line);
+  assert.equal(routes.features.reduce((n, f) => n + f.properties.trip_count, 0), 347);
+  const lines = routes.features.map((f) => f.properties.route_short_name);
   assert.deepEqual(lines, [...lines].sort(naturalCompare), 'kolejność po linii');
 });
 

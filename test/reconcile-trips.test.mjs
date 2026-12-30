@@ -26,11 +26,11 @@ test('dzienniki z fikstur przechodzą odczyt (schemat albo kształt z kontraktu)
 
 test('klucz wykonania liczony z danych pojazdu, także po północy (6.4, 6.7)', () => {
   const log = { day_type: 'R' };
-  assert.equal(journeyKey({ key: null, line: '1', variant: '1_1_0', planned_start: '06:00:00' }, log, profile).key, 'Z1-R-1-01-0-0600');
+  assert.equal(journeyKey({ trip_id: null, route_short_name: '1', variant_id: '1_1_0', start_time: '06:00:00' }, log, profile).key, 'Z1-R-1-01-0-0600');
   // Start przed początkiem doby obsługi należy do doby poprzedniej: 00:30 → 2430.
-  assert.equal(journeyKey({ key: null, line: '1', variant: '1_1_1', planned_start: '00:30:00' }, log, profile).key, 'Z1-R-1-01-1-2430');
-  assert.match(journeyKey({ key: null, line: '1', variant: 'zły', planned_start: '06:00:00' }, log, profile).problem, /nie pasuje/);
-  assert.match(journeyKey({ key: null, line: '2', variant: '1_1_0', planned_start: '06:00:00' }, log, profile).problem, /niezgodna/);
+  assert.equal(journeyKey({ trip_id: null, route_short_name: '1', variant_id: '1_1_1', start_time: '00:30:00' }, log, profile).key, 'Z1-R-1-01-1-2430');
+  assert.match(journeyKey({ trip_id: null, route_short_name: '1', variant_id: 'zły', start_time: '06:00:00' }, log, profile).problem, /nie pasuje/);
+  assert.match(journeyKey({ trip_id: null, route_short_name: '2', variant_id: '1_1_0', start_time: '06:00:00' }, log, profile).problem, /niezgodna/);
 });
 
 test('brygada i numer wchodzą z pewnością „wysoka” dopiero po progu 2 dób tego samego typu (8.4)', () => {
@@ -111,8 +111,8 @@ test('odjazdy systemu tablic: dodatkowy dowód numeru, sprzeczność zatrzymuje 
 });
 
 test('numer przewoźnika zajęty przez inny aktywny klucz tego typu dnia → „tylko-człowiek”', () => {
-  const log = { v: 1, operator: 'test-op', service_date: '2026-12-03', day_type: 'R', closed: true, journeys: [
-    { key: 'Z1-R-1-01-0-0800', trip: null, line: '1', variant: '1_1_0', planned_start: '08:00:00', vehicles: ['7'], brigades: ['2B'], tasks: ['104'], levels: [2] },
+  const log = { v: 2, operator: 'test-op', service_date: '2026-12-03', day_type: 'R', closed: true, journeys: [
+    { trip_id: 'Z1-R-1-01-0-0800', route_id: 'L1', route_short_name: '1', variant_id: '1_1_0', start_time: '08:00:00', vehicle_ids: ['7'], block_ids: ['2B'], operator_trip_ids: ['104'], levels: [2] },
   ] };
   const p = byId(tripProposals({ logs: [log], registers, profile })).get('trips:Z1-R-1-01-0-0800:operator_trip_id');
   assert.equal(p.confidence, 'tylko-człowiek');
@@ -121,8 +121,8 @@ test('numer przewoźnika zajęty przez inny aktywny klucz tego typu dnia → „
 
 test('kurs związany w przybliżeniu (poziom 3): tożsamość ze startu według pojazdu z archiwum, nie z wydania', () => {
   // Dziennik przy wiązaniu podaje start z wydania (09:00), pojazd jedzie ze startem 09:01.
-  const log = { v: 1, operator: 'test-op', service_date: '2026-12-03', day_type: 'R', closed: true, journeys: [
-    { key: 'Z1-R-1-01-0-0900', trip: 'test-op:Z1-R-1-01-0-0900', line: '1', variant: '1_1_0', planned_start: '09:00:00', first_ms: 1000, last_ms: 5000, readings: 5, vehicles: ['15'], brigades: ['4D'], tasks: ['104'], levels: [3] },
+  const log = { v: 2, operator: 'test-op', service_date: '2026-12-03', day_type: 'R', closed: true, journeys: [
+    { trip_id: 'Z1-R-1-01-0-0900', route_id: 'L1', route_short_name: '1', variant_id: '1_1_0', start_time: '09:00:00', first_ms: 1000, last_ms: 5000, readings: 5, vehicle_ids: ['15'], block_ids: ['4D'], operator_trip_ids: ['104'], levels: [3] },
   ] };
   const vehicles = [
     { serviceDate: '2026-12-03', variantId: '1_1_0', side: '15', startSecs: 9 * 3600 + 60, tMin: 900, tMax: 5100 },

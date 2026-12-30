@@ -15,12 +15,12 @@ import { operatorDirs } from './config.mjs';
 import { archiveFor } from './archive/raw.mjs';
 import { acquireLock, LockError, readJson, writeFileAtomic, writeJsonAtomic } from './lib/atomic.mjs';
 import { forbidNetwork } from './lib/nonet.mjs';
-import { addDays, localParts, localToEpochMs } from './lib/time.mjs';
+import { addDays, localParts } from './lib/time.mjs';
 import { processRegistry, writeState } from './lib/metrics.mjs';
 import { loadRegisters } from './registers/load.mjs';
 import { dayTypeOn } from './build/calendar.mjs';
 import { runBuild, EXIT_FAILED, EXIT_LOCKED, EXIT_USAGE, STATE_FILE, UsageError } from './build/index.mjs';
-import { openReleases } from './releases/store.mjs';
+import { openReleases, releaseForDay } from './releases/store.mjs';
 
 export const CARRIER_CALENDAR_FILE = 'carrier-calendar.json';
 export const LOCK_FILE = '.blokada-nocne';
@@ -124,13 +124,6 @@ export async function updateCarrierCalendar({ cfg, slug, today, registers, deps 
   return { status: 'ok', data: { days: Object.keys(sorted).length, mismatches: mismatches.length, findings: cal.findings.length, missing: cal.missing.length } };
 }
 
-/** Wydanie obowiązujące w dobie: ostatnie opublikowane przed końcem tej doby obsługi (11.9). */
-export function releaseForDay(index, day, profile) {
-  const end = localToEpochMs(addDays(day, 1), profile.dayStartSecs, profile.tz);
-  const candidates = (index.wydania ?? []).filter((w) => Date.parse(w.opublikowane) < end);
-  return candidates.at(-1) ?? null;
-}
-
 /**
  * Zamknięte doby archiwum RT bez paczki w `history/` → TIDES i punktualność (11.8, 11.9).
  * Liczy moduł RT; tu tylko wybór dób, wydania obowiązującego i zapis do klasy D.
@@ -142,6 +135,8 @@ export async function closeDays({ cfg, slug, today, deps = {} }) {
   const punctuality = deps.punctuality ?? await optionalImport('./rt/punctuality.mjs');
   const buildTidesDay = tides?.buildTidesDay;
   const punctualityOfDay = punctuality?.punctualityOfDay;
+  // Zestawienie w innym kształcie (sprzed zmiany nazw) liczymy od nowa z archiwum RT.
+  const punctualityDone = (file) => fs.existsSync(file) && readJson(file)?.v === punctuality.PUNCTUALITY_VERSION;
   if (!buildTidesDay && !punctualityOfDay) return { status: 'unavailable', data: { reason: 'brak modułów TIDES i punktualności' } };
   const archiveDir = path.join(dirs.rt, 'archive');
   let closed = [];
@@ -162,7 +157,7 @@ export async function closeDays({ cfg, slug, today, deps = {} }) {
       const zip = Buffer.isBuffer(r) ? r : r?.zip;
       if (zip) writeFileAtomic(path.join(dir, 'tides.zip'), zip);
     }
-    if (punctualityOfDay && !fs.existsSync(path.join(dir, 'punctuality.json'))) {
+    if (punctualityOfDay && !punctualityDone(path.join(dir, 'punctuality.json'))) {
       const p = await punctualityOfDay({ day, rtDir: dirs.rt, releaseZip, profile });
       if (p) writeJsonAtomic(path.join(dir, 'punctuality.json'), p);
     }

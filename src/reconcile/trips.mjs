@@ -53,7 +53,7 @@ export function startSecsOf(hms, dayStartSecs) {
  * @returns {{key: string|null, bound: string|null, dayType: string|null, line, variantId, variantNo, direction, startSecs, problem: string|null}}
  */
 export function journeyKey(journey, log, profile, vehicleStartSecs = null) {
-  const bound = journey.key ?? (journey.trip ? String(journey.trip).split(':').at(-1) : null);
+  const bound = journey.trip_id ?? null;
   let dayType = log.day_type ?? null;
   let boundProblem = null;
   if (!dayType && bound) {
@@ -63,17 +63,17 @@ export function journeyKey(journey, log, profile, vehicleStartSecs = null) {
       boundProblem = `klucz z wiązania nieczytelny (${e.message})`;
     }
   }
-  const out = { key: null, bound, dayType, line: journey.line ?? null, variantId: journey.variant ?? null, variantNo: null, direction: null, startSecs: null, problem: null };
-  const v = parseVariantId(journey.variant, profile);
+  const out = { key: null, bound, dayType, line: journey.route_short_name ?? null, variantId: journey.variant_id ?? null, variantNo: null, direction: null, startSecs: null, problem: null };
+  const v = parseVariantId(journey.variant_id, profile);
   if (!v) {
-    out.problem = journey.variant ? `wariant „${journey.variant}” nie pasuje do formatu z profilu` : 'brak wariantu';
+    out.problem = journey.variant_id ? `wariant „${journey.variant_id}” nie pasuje do formatu z profilu` : 'brak wariantu';
     return out;
   }
-  if (journey.line !== null && journey.line !== undefined && String(journey.line) !== v.line) {
-    out.problem = `linia ${journey.line} niezgodna z wariantem ${journey.variant}`;
+  if (out.line !== null && String(out.line) !== v.line) {
+    out.problem = `linia ${out.line} niezgodna z wariantem ${out.variantId}`;
     return out;
   }
-  const startSecs = vehicleStartSecs ?? startSecsOf(journey.planned_start, profile.dayStartSecs);
+  const startSecs = vehicleStartSecs ?? startSecsOf(journey.start_time, profile.dayStartSecs);
   Object.assign(out, { line: v.line, variantNo: v.variantNo, direction: v.direction, startSecs });
   if (startSecs === null) {
     out.problem = 'brak planowej godziny startu';
@@ -115,10 +115,10 @@ function vehicleIndex(vehicles) {
  * (poziom 1) miałby w nim klucz z rejestru — tożsamość liczymy z danych pojazdu (6.4).
  */
 function vehicleStartOf(j, date, idx) {
-  if (!idx.size || !j.variant || !Number.isFinite(j.first_ms) || !Number.isFinite(j.last_ms)) return { start: null, ambiguous: false };
+  if (!idx.size || !j.variant_id || !Number.isFinite(j.first_ms) || !Number.isFinite(j.last_ms)) return { start: null, ambiguous: false };
   const starts = new Set();
-  for (const side of listOf(j.vehicles)) {
-    for (const v of idx.get(`${date}|${j.variant}|${side}`) ?? []) {
+  for (const side of listOf(j.vehicle_ids)) {
+    for (const v of idx.get(`${date}|${j.variant_id}|${side}`) ?? []) {
       if (v.tMax >= j.first_ms && v.tMin <= j.last_ms) starts.add(v.startSecs);
     }
   }
@@ -144,13 +144,13 @@ export function collectObservations(logs, profile, vehicles = []) {
       const vs = vehicleStartOf(j, date, idx);
       if (vs.start !== null) vehicleStarts.matched++;
       if (vs.ambiguous) vehicleStarts.ambiguous++;
-      const logStart = startSecsOf(j.planned_start, profile.dayStartSecs);
+      const logStart = startSecsOf(j.start_time, profile.dayStartSecs);
       if (vs.start !== null && logStart !== null && Math.floor(vs.start / 60) !== Math.floor(logStart / 60)) vehicleStarts.differs++;
       const k = journeyKey(j, log, profile, vs.start);
-      const brigades = [...new Set(listOf(j.brigades))].sort();
-      const tasks = [...new Set(listOf(j.tasks))].sort();
-      const vehicles = [...new Set(listOf(j.vehicles))].sort();
-      const sample = { service_date: date, day_type: log.day_type ?? null, key: k.key, bound: k.bound, line: k.line, variant: k.variantId, planned_start: j.planned_start ?? null, vehicle_start: vs.start === null ? null : formatHms(vs.start), brigades, tasks, vehicles, levels: [...new Set(listOf(j.levels))].sort(), readings: j.readings ?? null };
+      const brigades = [...new Set(listOf(j.block_ids))].sort();
+      const tasks = [...new Set(listOf(j.operator_trip_ids))].sort();
+      const vehicles = [...new Set(listOf(j.vehicle_ids))].sort();
+      const sample = { service_date: date, day_type: log.day_type ?? null, key: k.key, bound: k.bound, line: k.line, variant: k.variantId, planned_start: j.start_time ?? null, vehicle_start: vs.start === null ? null : formatHms(vs.start), brigades, tasks, vehicles, levels: [...new Set(listOf(j.levels))].sort(), readings: j.readings ?? null };
       if (brigades.length > 1) multi.brigades.push(sample);
       if (tasks.length > 1) multi.tasks.push(sample);
       if (vehicles.length > 1) multi.vehicles.push(sample);

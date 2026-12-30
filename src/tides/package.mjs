@@ -12,9 +12,7 @@ import { SCHEMAS_DIR } from '../config.mjs';
 import { toCsv } from '../lib/csv.mjs';
 import { isoLocal, serviceTimeToEpochMs } from '../lib/time.mjs';
 import { writeZip } from '../lib/zip.mjs';
-import { localKey } from '../key.mjs';
 import { passagesOf } from '../rt/punctuality.mjs';
-import { keyLine } from '../rt/schedule.mjs';
 
 const TIDES_DIR = path.join(SCHEMAS_DIR, 'tides');
 const readJsonFile = (f) => JSON.parse(fs.readFileSync(f, 'utf8'));
@@ -39,9 +37,9 @@ const byText = (a, b) => String(a).localeCompare(String(b), 'pl', { numeric: tru
 
 /** Identyfikator wykonanego kursu: kurs (albo wariant i start) + pojazd; `null` bez planowego startu. */
 export function performedTripId(row) {
-  if (row.trip) return `${localKey(row.trip)}@${row.vehicle}`;
-  if (!row.planned_start) return null;
-  return `${row.variant ?? row.line ?? '?'}@${row.planned_start}@${row.vehicle}`;
+  if (row.trip_id) return `${row.trip_id}@${row.vehicle_id}`;
+  if (!row.reported_start_time) return null;
+  return `${row.variant_id ?? row.route_short_name ?? '?'}@${row.reported_start_time}@${row.vehicle_id}`;
 }
 
 /**
@@ -52,31 +50,31 @@ export function performedTripId(row) {
  */
 export function tidesTables(rows, { day, schedule, profile }) {
   const tz = profile.tz;
-  const tripOf = (row) => (row.trip ? schedule?.trips.get(localKey(row.trip)) ?? null : null);
+  const tripOf = (row) => (row.trip_id ? schedule?.trips.get(row.trip_id) ?? null : null);
   const at = (date, secs) => (secs === null || secs === undefined ? null : isoLocal(serviceTimeToEpochMs(date, secs, tz), tz));
   const locations = [];
   const performed = new Map();
   const vehicles = new Set();
   rows.forEach((row, i) => {
     const trip = tripOf(row);
-    const bound = Boolean(row.trip);
+    const bound = Boolean(row.trip_id);
     const id = performedTripId(row);
-    vehicles.add(row.vehicle);
+    vehicles.add(row.vehicle_id);
     locations.push({
       location_ping_id: `${day}-${String(i + 1).padStart(6, '0')}`,
       service_date: row.service_date,
-      event_timestamp: isoLocal(row.read_ms, tz),
+      event_timestamp: isoLocal(row.timestamp * 1000, tz),
       trip_id_performed: id,
-      trip_id_scheduled: bound ? localKey(row.trip) : null,
-      trip_stop_sequence: row.next_stop_seq,
-      scheduled_stop_sequence: row.next_stop_seq,
-      vehicle_id: row.vehicle,
-      device_id: `AVL-${row.vehicle}`,
+      trip_id_scheduled: row.trip_id,
+      trip_stop_sequence: row.current_stop_sequence,
+      scheduled_stop_sequence: row.current_stop_sequence,
+      vehicle_id: row.vehicle_id,
+      device_id: `AVL-${row.vehicle_id}`,
       pattern_id: trip?.shape_id ?? null,
-      stop_id: row.next_stop,
-      current_status: row.next_stop ? 'In transit to' : null,
-      latitude: row.lat,
-      longitude: row.lon,
+      stop_id: row.stop_id,
+      current_status: row.stop_id ? 'In transit to' : null,
+      latitude: row.latitude,
+      longitude: row.longitude,
       // TIDES: kurs spoza rozkładu nie ma odchyłki od rozkładu.
       schedule_deviation: bound ? row.delay : null,
       trip_type: 'In service',
@@ -86,13 +84,13 @@ export function tidesTables(rows, { day, schedule, profile }) {
     const key = `${row.service_date}|${id}`;
     let p = performed.get(key);
     if (!p) {
-      const routeId = trip?.route_id ?? (row.line ? schedule?.routeByLine.get(keyLine(row.line)) ?? null : null);
+      const routeId = trip?.route_id ?? row.route_id;
       const route = routeId ? schedule?.routes.get(routeId) : null;
       p = {
         service_date: row.service_date,
         trip_id_performed: id,
-        vehicle_id: row.vehicle,
-        trip_id_scheduled: bound ? localKey(row.trip) : null,
+        vehicle_id: row.vehicle_id,
+        trip_id_scheduled: row.trip_id,
         route_id: routeId,
         route_type: route ? ROUTE_TYPES[Number(route.route_type)] ?? null : null,
         shape_id: trip?.shape_id ?? null,
@@ -103,16 +101,16 @@ export function tidesTables(rows, { day, schedule, profile }) {
         trip_end_stop_id: trip?.stops.at(-1)?.stop_id ?? null,
         schedule_trip_start: trip ? at(row.service_date, trip.start) : null,
         schedule_trip_end: trip ? at(row.service_date, trip.end) : null,
-        first: row.read_ms,
-        last: row.read_ms,
+        first: row.timestamp * 1000,
+        last: row.timestamp * 1000,
         trip_type: 'In service',
         // W TIDES „Unscheduled” to kurs bez rozkładu (inaczej niż w GTFS-RT, 6.7).
         schedule_relationship: bound ? 'Scheduled' : 'Unscheduled',
       };
       performed.set(key, p);
     }
-    p.first = Math.min(p.first, row.read_ms);
-    p.last = Math.max(p.last, row.read_ms);
+    p.first = Math.min(p.first, row.timestamp * 1000);
+    p.last = Math.max(p.last, row.timestamp * 1000);
   });
 
   const tripsPerformed = [...performed.values()]
@@ -120,20 +118,20 @@ export function tidesTables(rows, { day, schedule, profile }) {
     .map(({ first, last, ...t }) => ({ ...t, actual_trip_start: isoLocal(first, tz), actual_trip_end: isoLocal(last, tz) }));
 
   const visits = passagesOf(rows, profile).map((p) => {
-    const trip = schedule?.trips.get(localKey(p.trip)) ?? null;
-    const st = trip?.stops.find((s) => s.seq === p.seq) ?? null;
+    const trip = schedule?.trips.get(p.trip_id) ?? null;
+    const st = trip?.stops.find((s) => s.seq === p.stop_sequence) ?? null;
     return {
       service_date: p.service_date,
-      trip_id_performed: `${localKey(p.trip)}@${p.vehicle}`,
-      trip_stop_sequence: p.seq,
-      scheduled_stop_sequence: p.seq,
+      trip_id_performed: `${p.trip_id}@${p.vehicle_id}`,
+      trip_stop_sequence: p.stop_sequence,
+      scheduled_stop_sequence: p.stop_sequence,
       pattern_id: trip?.shape_id ?? null,
-      vehicle_id: p.vehicle,
-      stop_id: p.stop,
+      vehicle_id: p.vehicle_id,
+      stop_id: p.stop_id,
       schedule_arrival_time: st ? at(p.service_date, st.arr) : null,
       schedule_departure_time: st ? at(p.service_date, st.dep) : null,
       // Przejazd = chwila, w której pojazd wskazał następny słupek — przybliżenie odjazdu.
-      actual_departure_time: isoLocal(p.read_ms, tz),
+      actual_departure_time: isoLocal(p.timestamp * 1000, tz),
       schedule_relationship: 'Scheduled',
     };
   }).sort((a, b) => byText(a.service_date, b.service_date) || byText(a.trip_id_performed, b.trip_id_performed) || a.trip_stop_sequence - b.trip_stop_sequence);

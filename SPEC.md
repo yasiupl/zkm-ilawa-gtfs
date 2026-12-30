@@ -713,6 +713,30 @@ jednorazowo przed zgłoszeniem do krajowego punktu dostępowego, tak jak walidat
 Osobne, **jawnie nieoficjalne** API. Zasada z 5.0.0: jeśli coś da się wypisać w GTFS, nie ma
 tego tutaj. Nazwy ścieżek i pól są po angielsku (N17).
 
+**Nazwy pól: jedna rzecz, jedna nazwa, jeden typ.**
+
+1. Ta sama rzecz ma w całym API jedną nazwę: z GTFS, potem z GTFS-RT, potem z TIDES. Własną
+   dostaje tylko wtedy, gdy żaden z nich jej nie ma (`variant_id`, `operator_trip_id`).
+2. Ta sama nazwa oznacza wszędzie to samo pole, z tym samym typem danych, jednostką i formatem.
+   Pole o innym typie albo znaczeniu ma inną nazwę.
+3. Własne nazwy mówią, co jest w środku:
+
+| W polu jest | Nazwa | Przykład |
+| --- | --- | --- |
+| lista | liczba mnoga | `trips` |
+| liczba rzeczy | `…_count` | `trip_count` |
+| długość listy podanej obok | `count` | `count` |
+| podział według czegoś | `…_by_…` | `punctuality_by_route` |
+| chwila | `…_at`, ISO 8601 | `generated_at` |
+| chwila z odczytu pojazdu | `timestamp`, sekundy od 1970 r., jak w GTFS-RT | `timestamp` |
+| doba rozkładowa | `service_date`, `RRRR-MM-DD` | `2026-12-30` |
+| wielkość z jednostką | końcówka `_s`, `_ms`, `_m` | `snapshot_age_s` |
+
+Reguła nie zmienia plików w standardach (GTFS, GTFS-RT, TIDES, SIRI, NeTEx): każdy zachowuje
+swoje nazwy i formaty, a ścieżki wycofywane (9.4) dotychczasowy kształt. Poza nią są też pola,
+których nazwy narzuca GeoJSON (RFC 7946) i opis błędu (RFC 9457), oraz klucze będące danymi, np.
+numer linii w `…_by_route`. Zgodność sprawdza test na odpowiedziach serwera i na opisie OpenAPI.
+
 | Ścieżka | Co | Dlaczego nie w GTFS |
 | --- | --- | --- |
 | `v1/variants` | rejestr linii i wariantów: ciąg słupków, kierunek, cel, wariant podstawowy; liczba kursów policzona z bieżącego wydania, nie z rejestru | GTFS nie zna wariantu ani wariantu podstawowego, a katalog linii ich potrzebuje |
@@ -766,7 +790,7 @@ dotychczasowego `openapi.yaml` (14-200.pl, `main` @ `e933674`) i ich aliasy — 
 
 | Dotychczasowa ścieżka | W 1.0.0 |
 | --- | --- |
-| `/gtfs/static.zip`, `/gtfs-rt/*.pb`, `/gtfs/releases.json`, `/gtfs/releases/{wersja}.zip`, `/gtfs-rt/archive`, `/gtfs-rt/archive/{dzień}.jsonl.gz`, `/siri/*`, `/stops.geojson`, `/routes.geojson`, `/v1/vehicles`, `/v1/traffic`, `/v1/route-changes`, `/v1/history/days`, `/v1/history/summary`, `/v1/history/days/{dzień}`, `/status`, `/metrics` | bez zmian — to są ścieżki 1.0.0 |
+| `/gtfs/static.zip`, `/gtfs-rt/*.pb`, `/gtfs/releases.json`, `/gtfs/releases/{wersja}.zip`, `/gtfs-rt/archive`, `/gtfs-rt/archive/{dzień}.jsonl.gz`, `/siri/*`, `/stops.geojson`, `/routes.geojson`, `/v1/vehicles`, `/v1/traffic`, `/v1/route-changes`, `/v1/history/days`, `/v1/history/summary`, `/v1/history/days/{dzień}`, `/status`, `/metrics` | adres bez zmian — to są ścieżki 1.0.0; nazwy własnych pól według 9.2 |
 | `/netex.xml` | wycofywana → `netex.zip` (ten sam dokument, rozpakowany) |
 | `/v1/warianty`, `/v1/kursy` | wycofywane → `v1/variants`, `v1/trip-register`; dotychczasowa treść bez zmian |
 | `/v1/history/days/{dzień}/tides.zip`, `/v1/history/days/{dzień}/tides/{tabela}` | wycofywane → `history/<data>/tides.zip` |
@@ -1202,7 +1226,7 @@ Kryteria sprawdza się **bez sieci**, na danych z archiwum, poleceniem wskazanym
 | 8 | **Wydania i archiwum wydań** | nazwa `<początek ważności>-<skrót>`; ta sama treść nie tworzy nowego wpisu; wydanie niezmienne; skasowanie katalogu wyników nie rusza wydań ani bazy progu regresji (test) |
 | 9 | **Serwer: rdzeń i czas rzeczywisty** — paczka, wydania, kanały GTFS-RT z migawki pobieracza, wiązanie, archiwum RT, dziennik obserwacji, punktualność | serwer nie otwiera połączeń do źródeł (test); każdy `trip_id` w `trip-updates` istnieje w bieżącym wydaniu (100%) i każdy `TripUpdate` ma co najmniej jeden `StopTimeUpdate`; kanały dekoduje niezależny dekoder z `gtfs-realtime.proto`; poziom wiązania w metryce i w archiwum RT; przypadki z 6.7 (kurs po północy, powtórzony numer zadania, dwa pojazdy na jednym kursie, remis na poziomie 3) mają testy, a na archiwum strumienia z 7–8.12 liczba wiązań na każdym poziomie jest podana; pojazd znika 120 s po swoim odczycie, a przy zatrzymanym pobieraczu kanały pustoszeją w ≤ 120 s i rośnie `gtfs_snapshot_age_seconds` |
 | 10 | **Nakładki** — SIRI-Lite, NeTEx, TIDES, GeoJSON, własne API, OpenAPI, portal danych | wyłączenie SIRI-Lite i NeTEx nie zmienia rdzenia (identyczna paczka i kanały); NeTEx i TIDES zamkniętych dni powstają w budowie i są odtwarzalne co do bajtu; `openapi.yaml` parsuje się w teście i `/docs` pokazuje wszystkie ścieżki; własne API nie zawiera niczego, co da się wyprowadzić z GTFS, poza widokiem `v1/vehicles` (N13), który test porównuje z kanałami pole po polu; NeTEx bez odwołań do obiektów niezdefiniowanych |
-| 11 | **Zgodność adresów** — warstwa zgodności dla ścieżek dotychczasowej produkcji | każda ścieżka z dotychczasowego `openapi.yaml` i każdy alias z 9.4 odpowiada zgodnie z tabelą (lista w teście): ścieżka 1.0.0 tak samo jak dotąd, ścieżka wycofywana z `Deprecation`, `Sunset` i `Link` do następcy, ścieżka wycofana — 410 z `Link`, alias — 308; strona `/komunikacja/` z `main` 14-200.pl działa na instancji bez zmian |
+| 11 | **Zgodność adresów** — warstwa zgodności dla ścieżek dotychczasowej produkcji | każda ścieżka z dotychczasowego `openapi.yaml` i każdy alias z 9.4 odpowiada zgodnie z tabelą (lista w teście): ścieżka 1.0.0 pod tym samym adresem, z nazwami pól według 9.2, ścieżka wycofywana z `Deprecation`, `Sunset` i `Link` do następcy, ścieżka wycofana — 410 z `Link`, alias — 308; strona `/komunikacja/` z `main` 14-200.pl działa na instancji bez zmian |
 | 12 | **Dziennik obserwacji → migawka kursów** — uzgadniacz czyta dziennik i proponuje brygady i numery kursów; przebiegi pod uzgadniaczem; raport niezgodności | bez `--apply` uzgadniacz nie zmienia plików; propozycja brygady tylko po progu (8.4), sprzeczność → `tylko-człowiek`; po zapisie każdy kurs z potwierdzoną brygadą ma ją w `block_id`, a paczka dalej jest deterministyczna; zmiana wycinka OSM daje raport różnic, a nie nową geometrię |
 | 13 | **Odtwarzacz historii** | dowolny dzień z archiwum przelicza się bez sieci, z rozkładem z tego samego dnia; dwa przebiegi dają identyczny wynik; archiwum RT i dziennik z odtworzenia są równe zapisanym na bieżąco |
 | 14 | **Instancja 14-200.pl** (zmiany w repozytorium 14-200.pl) — konfiguracja wydawcy i instancji; MOTIS bierze rozkład i kanały RT tylko z instancji; strona `/komunikacja/` na nowych ścieżkach (rejestr wariantów, pozycje pojazdów) | na podglądzie: liczby kursów linii pokazane przez stronę równe liczbom w paczce dla każdego kierunku i typu dnia (linia 3: 36/21/13 do Dworcowej, 20/13/8 do Księżnej Dobrawy, 17/8/5 do Nowej Wsi); każdy słupek osobną kropką z własną tablicą; autobusy na żywo z naszego kanału |
@@ -1314,6 +1338,7 @@ Kolumna „skąd”: numer wersji dokumentu w 14-200.pl albo 1.0.0 dla decyzji n
 | 8.12.2026 | 1.0.0 | jeden pobieracz systemu tablic także dla rejestrów i odjazdów | zasada 9 dosłownie: jeden pytający na źródło |
 | 8.12.2026 | 1.0.0 | nazwa wydania ze skrótu gotowej paczki, zakaz nadpisania, ważność feedu w bramce | nadpisane wydanie `2026-09-01-62b38ce967` |
 | 29.12.2026 | 1.0.0 | nazwa projektu `zkm-ilawa-gtfs` zamiast `ztm-gtfs`, polecenie `zkm`; metryki `gtfs_*`, zmienne `GTFS_*`; reguły bez zmian | decyzja Marcina o nazwie; „ZTM” to skrót z innych miast. Przedrostki w kodzie zostają neutralne (zasada 13), a `zkm_*` ma już pierwsza implementacja |
+| 30.12.2026 | 1.0.0 | nazwy pól własnego API: jedna rzecz ma jedną nazwę (GTFS, GTFS-RT, TIDES, dopiero potem własna), a ta sama nazwa wszędzie ten sam typ danych (9.2) | decyzja Marcina; odbiorca nie musi tłumaczyć nazw między paczką, kanałami na żywo i API ani zgadywać typu |
 
 ## 18. Historia wersji
 
@@ -1408,7 +1433,7 @@ z oceną. **N** = nowe w 1.0.0, do świadomej akceptacji.
 | N14 | `/ilsip/pass/*` i `/gtfs/compare.json` (a także nieudokumentowane `learned.zip`, `report.json`, `stops.json`, `stops.csv`, `/api/*`) odpowiadają 410 od dnia przełączenia, bez okresu wycofywania | błędny kontrakt i dane, których w 1.0.0 nie ma; odbiorców sprawdzamy w dziennikach przed przełączeniem |
 | N15 | Czas życia ramki pojazdu 120 s od jego odczytu do chwili bieżącej; martwa migawka = puste kanały | 5.0.0 wymagała czasu życia bez liczby; pomiar z 8.12 |
 | N16 | `trip-updates` wyłącznie z odchyłki pojazdu, zawsze z `StopTimeUpdate`; bez prognoz przystankowych z `departures/nearest` | wymóg GTFS-RT; prognozy z obiegu słupków były rzadkie i kosztowały zapytania |
-| N17 | Ścieżki i pola własnego API po angielsku (`v1/variants`, `v1/trip-register`, `reports/*`); `/v1/warianty` i `/v1/kursy` wycofywane | produkt dla wielu wydawców; spójność z kodem i słownikiem standardów |
+| N17 | Ścieżki i pola własnego API po angielsku, jedna nazwa i jeden typ na pole (9.2) (`v1/variants`, `v1/trip-register`, `reports/*`); `/v1/warianty` i `/v1/kursy` wycofywane | produkt dla wielu wydawców; spójność z kodem i słownikiem standardów |
 | N18 | `timepoint=0` przy godzinach wyliczonych (słupki wstawione, dokładane krańce) | odbiorca odróżnia godzinę rozkładową od wyliczonej |
 | N19 | Wiązanie doprecyzowane (6.7): usługa aktywna na każdym poziomie, poziom 3 tylko jednoznaczny, doba według bliższego startu, jedno wykonanie — jeden pojazd, brak wiązania bez `UNSCHEDULED` | każdy z tych punktów był błędem pierwszej implementacji |
 | N20 | Jeden pobieracz systemu tablic — strumień, komunikaty, rejestry i odjazdy; dotychczas dwa procesy pytały to samo źródło | zasada 9 dosłownie |

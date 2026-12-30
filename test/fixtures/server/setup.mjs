@@ -213,9 +213,9 @@ export function makeData(dataRoot, { registers, profile, slug = SLUG, withReleas
     releaseName = openReleases(path.join(dirs.releases, slug)).add(zip, { validFrom: '2026-09-01', feedVersion: FEED_VERSION, publishedAt: '2026-12-08T02:00:00Z' }).name;
     const derived = path.join(out, 'derived', releaseName);
     write(path.join(derived, 'netex.zip'), writeZip([{ name: 'netex.xml', data: '<?xml version="1.0" encoding="UTF-8"?>\n<PublicationDelivery version="1.1"><!-- test --></PublicationDelivery>\n' }], { date: '2026-09-01' }));
-    const stopFeatures = [...registers.variants.get('3_4_0').stops.slice(0, 3)].map((id) => ({ type: 'Feature', id, geometry: { type: 'Point', coordinates: [registers.stops.get(id).stop_lon, registers.stops.get(id).stop_lat] }, properties: { id, name: registers.stops.get(id).stop_name, lines: ['3'] } }));
+    const stopFeatures = [...registers.variants.get('3_4_0').stops.slice(0, 3)].map((id) => ({ type: 'Feature', id, geometry: { type: 'Point', coordinates: [registers.stops.get(id).stop_lon, registers.stops.get(id).stop_lat] }, properties: { stop_id: id, stop_name: registers.stops.get(id).stop_name, route_ids: ['L3'], route_short_names: ['3'] } }));
     write(path.join(derived, 'stops.geojson'), `${JSON.stringify({ type: 'FeatureCollection', properties: { feed_version: FEED_VERSION }, features: stopFeatures })}\n`);
-    const line = (variant, lineId, coords, trips) => ({ type: 'Feature', id: variant, geometry: { type: 'LineString', coordinates: coords }, properties: { route_id: `L${lineId}`, line: lineId, name: null, color: '#123456', variant, direction_id: 0, shape_id: `S-${variant}`, headsigns: ['Dworcowa'], variants: 1, trips, geometry_source: 'routing' } });
+    const line = (variant, lineId, coords, trips) => ({ type: 'Feature', id: variant, geometry: { type: 'LineString', coordinates: coords }, properties: { route_id: `L${lineId}`, route_short_name: lineId, route_long_name: null, route_color: '123456', variant_id: variant, direction_id: 0, shape_id: `S-${variant}`, trip_headsigns: ['Dworcowa'], variants: 1, trips, geometry_source: 'routing' } });
     write(path.join(derived, 'routes.geojson'), `${JSON.stringify({ type: 'FeatureCollection', properties: { feed_version: FEED_VERSION, split: 'variant' }, features: [
       line('3_4_0', '3', [[19.57, 53.58], [19.58, 53.59]], 4),
       line('3_5_0', '3', [[19.56, 53.57], [19.57, 53.58]], 0),
@@ -223,7 +223,7 @@ export function makeData(dataRoot, { registers, profile, slug = SLUG, withReleas
     ] })}\n`);
   }
   write(path.join(out, 'history', CLOSED_DAY, 'tides.zip'), tidesZip());
-  write(path.join(out, 'history', CLOSED_DAY, 'punctuality.json'), JSON.stringify({ dzien: CLOSED_DAY, razem: { obserwacji: 2, punktualnosc: 50, punctual_ratio: 0.5 } }));
+  write(path.join(out, 'history', CLOSED_DAY, 'punctuality.json'), JSON.stringify({ v: 2, service_date: CLOSED_DAY, total: { observations: 2, punctual_percent: 50, punctual_ratio: 0.5 } }));
   write(path.join(out, 'reports', 'build.json'), JSON.stringify({ operator: slug, gate: { passed: true }, counts: { trips: TRIPS.length } }));
   write(path.join(out, 'reports', 'reconciliation.json'), JSON.stringify({ operator: slug, findings: [] }));
   write(path.join(out, 'state', 'nightly.json'), JSON.stringify({ build_end_ms: NOW_MS - 3600000, gate_passed: true, findings: { error: 0, warning: 2 }, feed_version: FEED_VERSION, release: releaseName }));
@@ -231,12 +231,16 @@ export function makeData(dataRoot, { registers, profile, slug = SLUG, withReleas
   // Archiwum RT (wiersze w kształcie `archiveRow`): doba zamknięta (gz) i bieżąca (pełne wiersze;
   // test urwanego wiersza dopisuje go po starcie serwera — silnik czyta doby otwarte przy starcie).
   const row = (date, vehicle, readMs, trip) => JSON.stringify({
-    v: 1, service_date: date, trip: trip ? `${slug}:${trip}` : null, level: trip ? 1 : null, reason: null, vehicle, line: '3', variant: '3_4_0',
-    task: null, brigade: null, lat: 53.58, lon: 19.57, delay: 30, delay_rejected: false, next_stop: '02002', next_stop_seq: 2,
-    planned_start: null, start_time: null, read_ms: readMs, fetched_ms: readMs, t: Math.floor(readMs / 1000),
+    v: 2, service_date: date, trip_id: trip, level: trip ? 1 : null, reason: null, vehicle_id: vehicle, route_id: 'L3', route_short_name: '3', variant_id: '3_4_0',
+    operator_trip_id: null, block_id: null, latitude: 53.58, longitude: 19.57, delay: 30, delay_rejected: false, stop_id: '020-02', current_stop_sequence: 2,
+    reported_start_time: null, start_time: null, timestamp: Math.floor(readMs / 1000), fetched_ms: readMs,
   });
   const day0 = Date.parse(`${CLOSED_DAY}T07:00:00Z`);
   write(path.join(rt, 'archive', `${CLOSED_DAY}.jsonl.gz`), zlib.gzipSync(`${row(CLOSED_DAY, '03', day0, 'Z1-R-3-04-0-0800')}\n${row(CLOSED_DAY, '04', day0 + 1000, null)}\n`));
+  write(path.join(rt, 'observations', `${CLOSED_DAY}.json`), JSON.stringify({
+    v: 2, operator: slug, service_date: CLOSED_DAY, day_type: 'R', closed: true, feed_version: FEED_VERSION,
+    journeys: [{ trip_id: 'Z1-R-3-04-0-0800', route_id: 'L3', route_short_name: '3', variant_id: '3_4_0', start_time: '08:00:00', first_ms: day0, last_ms: day0, readings: 1, vehicle_ids: ['03'], block_ids: [], operator_trip_ids: [], levels: [1], reported_start_times: [] }],
+  }));
   write(path.join(rt, 'archive', `${OPEN_DAY}.jsonl`), `${row(OPEN_DAY, '03', SNAPSHOT_MS - 60000, null)}\n`);
   write(path.join(raw, 'surowe-zywe', `${OPEN_DAY}.jsonl`), '{"t":"2026-12-08T12:27:11Z","zrodlo":"epasazer","sciezka":"moving_vehicles/1","status":200}\n');
   write(path.join(raw, 'stan', 'pobieracz-epasazer.json'), JSON.stringify({

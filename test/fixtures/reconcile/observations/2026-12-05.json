@@ -1,5 +1,5 @@
 {
-  "v": 1,
+  "v": 2,
   "operator": "test-op",
   "service_date": "2026-12-05",
   "day_type": "S",
@@ -7,25 +7,28 @@
   "feed_version": "2026-09-01-fikstura-Z1",
   "journeys": [
     {
-      "key": "Z1-S-1-01-0-0800",
-      "trip": "test-op:Z1-S-1-01-0-0800",
-      "line": "1",
-      "variant": "1_1_0",
-      "planned_start": "08:00:00",
+      "trip_id": "Z1-S-1-01-0-0800",
+      "route_id": "L1",
+      "route_short_name": "1",
+      "variant_id": "1_1_0",
+      "start_time": "08:00:00",
       "first_ms": 0,
       "last_ms": 0,
       "readings": 30,
-      "vehicles": [
+      "vehicle_ids": [
         "15"
       ],
-      "brigades": [
+      "block_ids": [
         "2B"
       ],
-      "tasks": [
+      "operator_trip_ids": [
         "103"
       ],
       "levels": [
         2
+      ],
+      "reported_start_times": [
+        "08:00:00"
       ]
     }
   ]

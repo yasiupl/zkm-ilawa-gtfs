@@ -6,6 +6,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { encodeBoth } from '../../../src/lib/protobuf.mjs';
 import { parseVehicles } from '../../../src/adapters/epasazer/parse.mjs';
+import { vehiclesView } from '../../../src/rt/vehicles.mjs';
 import { serviceDayOf, compactDate, isoLocal } from '../../../src/lib/time.mjs';
 
 const median = (xs) => {
@@ -38,7 +39,6 @@ export function createStubEngine({ profile, rtDir, log, registry }) {
     const trips = state.schedule ? [...state.schedule.trips.values()] : [];
     const vp = [];
     const tu = [];
-    const view = [];
     const delays = [];
     let bound = 0;
     for (const v of live) {
@@ -50,7 +50,7 @@ export function createStubEngine({ profile, rtDir, log, registry }) {
       const vehicle = { id: v.side, label: v.side };
       vp.push({
         id: v.side,
-        vehicle: { trip: descriptor, vehicle, position: { latitude: v.lat, longitude: v.lon }, timestamp: Math.floor(v.readMs / 1000) },
+        vehicle: { trip: descriptor, vehicle, position: { latitude: v.lat, longitude: v.lon }, stop_id: v.nextStopId ?? undefined, timestamp: Math.floor(v.readMs / 1000) },
       });
       if (trip) {
         bound++;
@@ -67,29 +67,15 @@ export function createStubEngine({ profile, rtDir, log, registry }) {
           });
         }
       }
-      view.push({
-        id: v.side,
-        line: v.line,
-        headsign: v.destination,
-        lat: v.lat,
-        lon: v.lon,
-        delay: trip ? v.delaySec : null,
-        trip_id: trip?.trip_id ?? null,
-        trip_source: trip ? 'schedule' : null,
-        binding_level: trip ? 1 : null,
-        next_stop: v.nextStopId ? { id: v.nextStopId, name: state.schedule?.stops.get(v.nextStopId)?.stop_name ?? null } : null,
-        start: v.plannedStart,
-        end: v.plannedEnd,
-        updated: Math.floor(v.readMs / 1000),
-        in_service: true,
-      });
     }
     const header = { gtfs_realtime_version: '2.0', incrementality: 'FULL_DATASET', timestamp: Math.floor((fetchedMs ?? nowMs) / 1000), feed_version: state.schedule?.feedVersion ?? undefined };
+    const vehiclePositions = encodeBoth({ header, entity: vp });
+    const tripUpdates = encodeBoth({ header, entity: tu });
     return {
-      vehiclePositions: encodeBoth({ header, entity: vp }),
-      tripUpdates: encodeBoth({ header, entity: tu }),
+      vehiclePositions,
+      tripUpdates,
       alerts: encodeBoth({ header, entity: [] }),
-      vehicles: { updated: fetchedMs === null ? null : Math.floor(fetchedMs / 1000), count: view.length, vehicles: view },
+      vehicles: vehiclesView({ vehiclePositions: vehiclePositions.json, tripUpdates: tripUpdates.json, schedule: state.schedule }),
       header_ms: fetchedMs,
       stats: {
         vehicles: { bound, unbound: live.length - bound },
@@ -146,25 +132,24 @@ export function createStubEngine({ profile, rtDir, log, registry }) {
     current,
     siri(kind, query, nowMs) {
       const delivery = kind === 'vehicle-monitoring'
-        ? { VehicleMonitoringDelivery: [{ VehicleActivity: current(nowMs).vehicles.vehicles.map((v) => ({ MonitoredVehicleJourney: { LineRef: v.line, VehicleRef: v.id } })) }] }
+        ? { VehicleMonitoringDelivery: [{ VehicleActivity: current(nowMs).vehicles.vehicles.map((v) => ({ MonitoredVehicleJourney: { LineRef: v.route_short_name, VehicleRef: v.vehicle_id } })) }] }
         : { StopMonitoringDelivery: [{ MonitoringRef: query.get('MonitoringRef'), MaximumStopVisits: Number(query.get('MaximumStopVisits') ?? 10), MonitoredStopVisit: [] }] };
       return { Siri: { version: '2.0', ServiceDelivery: { ResponseTimestamp: isoLocal(nowMs, profile.tz), ProducerRef: profile.slug, ...delivery } } };
     },
     history: {
       days() {
         const days = closedDays();
-        // Kształt jak w silniku RT: pola 1.0.0 i dotychczasowe (`dni`, `od`, `do`).
-        return { days, from: days[0] ?? null, to: days.at(-1) ?? null, dni: days.length, od: days[0] ?? null, do: days.at(-1) ?? null };
+        return { days, from: days[0] ?? null, to: days.at(-1) ?? null, day_count: days.length };
       },
       day(date) {
-        return closedDays().includes(date) ? { dzien: date, razem: { obserwacji: 2, mediana: 30, punktualnosc: 100, punctual_ratio: 1 }, linie: {}, service_date: date, closed: true } : null;
+        return closedDays().includes(date) ? { v: 2, service_date: date, closed: true, total: { observations: 2, median: 30, punctual_percent: 100, punctual_ratio: 1 }, routes: {} } : null;
       },
       journeys(date) {
-        return closedDays().includes(date) ? { v: 1, operator: profile.slug, service_date: date, closed: true, journeys: [] } : null;
+        return closedDays().includes(date) ? { v: 2, operator: profile.slug, service_date: date, closed: true, journeys: [] } : null;
       },
       summary(from, to, opts = {}) {
         const days = closedDays().filter((d) => d >= from && d <= to);
-        return { od: from, do: to, dni: days.length, line: opts.line ?? null };
+        return { from, to, day_count: days.length, route_id: opts.routeId ?? null };
       },
     },
     archiveDays,

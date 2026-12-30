@@ -2,12 +2,12 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "observation-log.schema.json",
   "title": "Dziennik obserwacji doby (SPEC 8.4, 11.7; CONTRACTS 10)",
-  "description": "Plik `<rt>/<slug>/observations/<doba>.json`: wpis na wykonanie kursu (klucz + data obsługi) — pierwszy i ostatni odczyt, pojazdy, brygady, numery zadań, poziomy wiązania. Pisze wyłącznie serwer (atomowo, najwyżej co 10 s), zamyka razem z dobą archiwum RT. Wykonanie bez wiązania ma `key` i `trip` równe null i jest rozpoznawane po `line` + `variant` + `planned_start`. Czyta uzgadniacz.",
+  "description": "Plik `<rt>/<slug>/observations/<doba>.json`: wpis na wykonanie kursu (klucz + data obsługi) — pierwszy i ostatni odczyt, pojazdy, brygady, numery zadań, poziomy wiązania. Pisze wyłącznie serwer (atomowo, najwyżej co 10 s), zamyka razem z dobą archiwum RT. Wykonanie bez wiązania ma `trip_id` równe null i jest rozpoznawane po `route_short_name` + `variant_id` + `start_time`. Czyta uzgadniacz.",
   "type": "object",
   "additionalProperties": false,
   "required": ["v", "operator", "service_date", "day_type", "closed", "feed_version", "journeys"],
   "properties": {
-    "v": { "const": 1 },
+    "v": { "const": 2 },
     "operator": { "type": "string", "minLength": 1 },
     "service_date": { "type": "string", "format": "date" },
     "day_type": { "type": ["string", "null"], "description": "Typ dnia przewoźnika użyty do wiązania (kalendarz przewoźnika, a bez niego — wydanie)." },
@@ -18,21 +18,21 @@
       "items": {
         "type": "object",
         "additionalProperties": false,
-        "required": ["key", "trip", "line", "variant", "planned_start", "first_ms", "last_ms", "readings", "vehicles", "brigades", "tasks", "levels"],
+        "required": ["trip_id", "route_id", "route_short_name", "variant_id", "start_time", "first_ms", "last_ms", "readings", "vehicle_ids", "block_ids", "operator_trip_ids", "levels", "reported_start_times"],
         "properties": {
-          "key": { "type": ["string", "null"], "description": "Klucz kursu (postać lokalna) albo null — brak wiązania." },
-          "trip": { "type": ["string", "null"], "pattern": "^[^:]+:\\S+$", "description": "Klucz w postaci kwalifikowanej (6.5)." },
-          "line": { "type": ["string", "null"] },
-          "variant": { "type": ["string", "null"], "description": "Identyfikator wariantu przewoźnika z pierwszego odczytu." },
-          "planned_start": { "type": "string", "pattern": "^\\d{2,}:\\d{2}:\\d{2}$", "description": "Start w czasie doby obsługi: z wydania przy wiązaniu, z pojazdu bez wiązania." },
+          "trip_id": { "type": ["string", "null"], "description": "`trip_id` z GTFS (postać lokalna klucza, 6.5) albo null — brak wiązania." },
+          "route_id": { "type": ["string", "null"], "description": "`route_id` z GTFS." },
+          "route_short_name": { "type": ["string", "null"], "description": "Numer linii podany przez pojazd." },
+          "variant_id": { "type": ["string", "null"], "description": "Identyfikator wariantu przewoźnika z pierwszego odczytu." },
+          "start_time": { "type": "string", "pattern": "^\\d{2,}:\\d{2}:\\d{2}$", "description": "Start w czasie doby obsługi: z wydania przy wiązaniu, z pojazdu bez wiązania." },
           "first_ms": { "type": "integer" },
           "last_ms": { "type": "integer" },
           "readings": { "type": "integer", "minimum": 1 },
-          "vehicles": { "$ref": "#/$defs/strings" },
-          "brigades": { "$ref": "#/$defs/strings" },
-          "tasks": { "$ref": "#/$defs/strings" },
+          "vehicle_ids": { "$ref": "#/$defs/strings" },
+          "block_ids": { "$ref": "#/$defs/strings" },
+          "operator_trip_ids": { "$ref": "#/$defs/strings" },
           "levels": { "type": "array", "uniqueItems": true, "items": { "enum": [1, 2, 3] }, "description": "Poziomy wiązania odczytów wykonania; puste — wykonanie bez wiązania." },
-          "reported_starts": { "type": "array", "uniqueItems": true, "items": { "type": "string", "pattern": "^\\d{2,}:\\d{2}:\\d{2}$" }, "description": "Dopisek: planowe starty podane przez pojazdy (czas doby obsługi); przy poziomie 3 różnią się od startu kursu." }
+          "reported_start_times": { "type": "array", "uniqueItems": true, "items": { "type": "string", "pattern": "^\\d{2,}:\\d{2}:\\d{2}$" }, "description": "Planowe starty podane przez pojazdy (czas doby obsługi); przy poziomie 3 różnią się od startu kursu." }
         }
       }
     }

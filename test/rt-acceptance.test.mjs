@@ -64,9 +64,9 @@ test('odbiór RT: odtworzenie 8.12 — TripUpdates w wydaniu, wiązanie na trzec
   const obs = JSON.parse(fs.readFileSync(path.join(out, SLUG, 'observations', `${D}.json`), 'utf8'));
   assert.deepEqual(validate(loadSchema('observation-log.schema.json'), obs), []);
   assert.equal(obs.closed, true);
-  const j1709 = obs.journeys.find((j) => j.line === '3' && j.levels.includes(3) && j.reported_starts.includes('17:09:00'));
+  const j1709 = obs.journeys.find((j) => j.route_short_name === '3' && j.levels.includes(3) && j.reported_start_times.includes('17:09:00'));
   assert.ok(j1709, 'kurs linii 3 ze startem pojazdu 17:09');
-  assert.equal(j1709.planned_start, '17:08:00');
+  assert.equal(j1709.start_time, '17:08:00');
 
   // Odtwarzacz niczego nie nadpisuje.
   assert.equal(await main(args, { cfg: env.cfg, log, out: () => {} }), EXIT_EXISTS);

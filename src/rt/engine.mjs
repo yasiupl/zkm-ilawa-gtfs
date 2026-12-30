@@ -18,7 +18,7 @@ import { archiveRow, openRtArchive } from './archive.mjs';
 import { bindVehicles, dayTypeFor, nextStopOf } from './bind.mjs';
 import { encodeFeeds, feedsFromBinding } from './feeds.mjs';
 import { openObservationLogs } from './observations.mjs';
-import { builtMsOf, daySummary, passagesOf, rangeSummary } from './punctuality.mjs';
+import { builtMsOf, daySummary, PUNCTUALITY_VERSION, rangeSummary } from './punctuality.mjs';
 import { siriResponse } from './siri.mjs';
 import { defaultAdapter, parseSnapshot } from './source.mjs';
 import { vehiclesView } from './vehicles.mjs';
@@ -46,8 +46,8 @@ const emptyBinding = () => ({ vehicles: [], conflicts: [], calendar: null });
 
 /** Wiersz archiwum w postaci potrzebnej punktualności (dla doby otwartej trzymany w pamięci). */
 const passageRow = (r) => ({
-  trip: r.trip, vehicle: r.vehicle, service_date: r.service_date, line: r.line,
-  next_stop: r.next_stop, next_stop_seq: r.next_stop_seq, delay: r.delay, read_ms: r.read_ms, fetched_ms: r.fetched_ms,
+  trip_id: r.trip_id, vehicle_id: r.vehicle_id, service_date: r.service_date, route_id: r.route_id,
+  stop_id: r.stop_id, current_stop_sequence: r.current_stop_sequence, delay: r.delay, timestamp: r.timestamp, fetched_ms: r.fetched_ms,
 });
 
 /**
@@ -147,7 +147,7 @@ export function createRtEngine({ profile, rtDir, log = null, registry = null, ad
       openRows.delete(d);
       if (info.closed) {
         const doc = writePunctuality(d, rows.length ? rows : archive.readRows(d));
-        if (doc) lastClosedRatio = { date: d, ratio: doc.razem.punctual_ratio };
+        if (doc) lastClosedRatio = { date: d, ratio: doc.total.punctual_ratio };
       }
       log?.info?.('doba archiwum RT zamknięta', { date: d, bytes: info.bytes, rows: info.rows });
     }
@@ -163,7 +163,7 @@ export function createRtEngine({ profile, rtDir, log = null, registry = null, ad
     const past = (d) => clockMs !== null && clockMs >= serviceDayEndMs(d, profile) + CLOSE_GRACE_MS;
     const rows = [];
     for (const r of binding.vehicles) {
-      const row = archiveRow({ ...r, next: nextStopOf(r, profile) }, { fetchedMs, slug });
+      const row = archiveRow({ ...r, next: nextStopOf(r, profile) }, { fetchedMs, schedule });
       if (past(archive.dayOfRow(row))) archive.counters.late++;
       else rows.push(row);
     }
@@ -224,13 +224,9 @@ export function createRtEngine({ profile, rtDir, log = null, registry = null, ad
           days,
           from: days[0] ?? null,
           to: days.at(-1) ?? null,
-          dni: days.length,
-          od: days[0] ?? null,
-          do: days.at(-1) ?? null,
-          zapisanychObserwacji: archive.counters.written,
-          pominietych: archive.counters.duplicates,
-          dniSurowych: null,
-          blad: null,
+          day_count: days.length,
+          observations_written: archive.counters.written,
+          duplicates_skipped: archive.counters.duplicates,
         };
       },
       day(date) {
@@ -240,20 +236,10 @@ export function createRtEngine({ profile, rtDir, log = null, registry = null, ad
         if (!DAY_RE.test(String(date))) return null;
         return observations.get(date);
       },
-      summary(from, to, { line = null } = {}) {
+      summary(from, to, { routeId = null } = {}) {
         const days = archive.days().filter((d) => (!from || d >= from) && (!to || d <= to));
         const docs = days.map((d) => dayDoc(d, lastClock)).filter(Boolean);
-        return rangeSummary(docs, { from: from ?? days[0] ?? null, to: to ?? days.at(-1) ?? null, line });
-      },
-      /** Przejazdy doby w kształcie zbliżonym do dotychczasowych `observations` (dopisek). */
-      observations(date, { line = null, trip = null, stop = null, limit = 5000 } = {}) {
-        if (!DAY_RE.test(String(date))) return null;
-        const rows = openRows.get(date) ?? archive.readRows(date);
-        const list = passagesOf(rows, profile)
-          .filter((p) => (!line || String(p.line) === String(line)) && (!trip || p.trip === trip || p.trip.endsWith(`:${trip}`)) && (!stop || p.stop === stop))
-          .slice(0, Math.max(0, Math.min(Number(limit) || 5000, 50000)))
-          .map((p) => ({ t: Math.floor(p.read_ms / 1000), pojazd: p.vehicle, linia: p.line, kurs: p.trip, przystanek: p.stop, odchylka: p.delay, service_date: p.service_date, stop_sequence: p.seq }));
-        return { day: date, observations: list };
+        return rangeSummary(docs, { from: from ?? days[0] ?? null, to: to ?? days.at(-1) ?? null, routeId });
       },
     },
 
@@ -342,8 +328,9 @@ export function createRtEngine({ profile, rtDir, log = null, registry = null, ad
     }
     if (closedDocs.has(date)) return closedDocs.get(date);
     if (!archive.isClosed(date)) return null;
+    // Zestawienie w innym kształcie liczymy od nowa z archiwum (jest z niego w całości odtwarzalne).
     let doc = readJson(path.join(punctualityDir, `${date}.json`), null);
-    if (!doc) doc = writePunctuality(date, archive.readRows(date));
+    if (doc?.v !== PUNCTUALITY_VERSION) doc = writePunctuality(date, archive.readRows(date));
     if (doc) {
       closedDocs.set(date, doc);
       if (closedDocs.size > 62) closedDocs.delete(closedDocs.keys().next().value);
@@ -357,7 +344,7 @@ export function createRtEngine({ profile, rtDir, log = null, registry = null, ad
     const last = closed.at(-1);
     if (!last) return null;
     const doc = dayDoc(last, lastClock);
-    lastClosedRatio = { date: last, ratio: doc?.razem?.punctual_ratio ?? null };
+    lastClosedRatio = { date: last, ratio: doc?.total?.punctual_ratio ?? null };
     return lastClosedRatio.ratio;
   }
 

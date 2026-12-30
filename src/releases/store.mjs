@@ -14,6 +14,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { sha256, shortHash } from '../lib/hash.mjs';
 import { readJson, writeFileAtomic } from '../lib/atomic.mjs';
+import { addDays, localToEpochMs } from '../lib/time.mjs';
 
 export const INDEX_FILE = 'releases.json';
 export const RELEASES_SUBDIR = 'releases';
@@ -23,6 +24,12 @@ export const INDEX_DESCRIPTION = 'Archiwum wydań GTFS: co i kiedy faktycznie op
   + 'to nie jest wynik budowy, tylko baza progu regresji i zapis tego, co pobierali odbiorcy.';
 
 export class ReleaseConflictError extends Error {}
+
+/** Wydanie obowiązujące w dobie: ostatnie opublikowane przed końcem tej doby obsługi (11.9). */
+export function releaseForDay(index, day, profile) {
+  const end = localToEpochMs(addDays(day, 1), profile.dayStartSecs, profile.tz);
+  return (index?.wydania ?? []).filter((w) => Date.parse(w.opublikowane) < end).at(-1) ?? null;
+}
 
 /** Nazwa wydania: `<początek ważności>-<skrót paczki>`. */
 export const releaseName = (validFrom, zip) => `${validFrom}-${shortHash(zip)}`;

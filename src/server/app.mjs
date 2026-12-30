@@ -79,14 +79,14 @@ function loadLogo(brand, log) {
   }
 }
 
-/** Przebiegi wariantów zawężone do linii albo połączone w linie (`?per=line`, jak dotąd domyślnie). */
-function routeView(fc, per, line) {
+/** Przebiegi wariantów zawężone do linii albo połączone w linie (`?per=route`). */
+function routeView(fc, per, routeId) {
   let features = fc.features ?? [];
-  if (line !== null) features = features.filter((f) => String(f.properties?.line ?? '') === line);
-  if (per === 'line') {
+  if (routeId !== null) features = features.filter((f) => f.properties.route_id === routeId);
+  if (per === 'route') {
     const groups = new Map();
     for (const f of features) {
-      const k = String(f.properties?.line ?? f.properties?.route_id ?? '');
+      const k = f.properties.route_id;
       if (!groups.has(k)) groups.set(k, []);
       groups.get(k).push(f);
     }
@@ -95,14 +95,14 @@ function routeView(fc, per, line) {
       const p0 = list[0].properties ?? {};
       return {
         type: 'Feature',
-        id: `line:${k}`,
+        id: `route:${k}`,
         geometry: { type: 'MultiLineString', coordinates: list.map((f) => f.geometry?.coordinates ?? []) },
         properties: {
-          route_id: p0.route_id ?? null,
-          line: p0.line ?? k,
-          name: p0.name ?? null,
-          color: p0.color ?? null,
-          headsigns: uniq(list.flatMap((f) => f.properties?.headsigns ?? [])).sort(),
+          route_id: k,
+          route_short_name: p0.route_short_name ?? null,
+          route_long_name: p0.route_long_name ?? null,
+          route_color: p0.route_color ?? null,
+          trip_headsigns: uniq(list.flatMap((f) => f.properties?.trip_headsigns ?? [])).sort(),
           variants: list.length,
           trips: list.reduce((s, f) => s + (f.properties?.trips ?? 0), 0),
           geometry_source: uniq(list.map((f) => f.properties?.geometry_source)).join('+') || null,
@@ -111,6 +111,26 @@ function routeView(fc, per, line) {
     });
   }
   return { ...fc, properties: { ...(fc.properties ?? {}), split: per }, features };
+}
+
+/** Dotychczasowy kształt `/shapes.geojson` (9.4) z bieżącego pliku przebiegów. */
+function legacyShapes(fc, line) {
+  const { feed_start_date: from, ...meta } = fc.properties;
+  return {
+    ...fc,
+    properties: { ...meta, published: from ? `${from.slice(0, 4)}-${from.slice(4, 6)}-${from.slice(6)}` : null },
+    features: fc.features.filter((f) => line === null || f.properties.route_short_name === line).map((f) => {
+      const p = f.properties;
+      return {
+        ...f,
+        properties: {
+          route_id: p.route_id, line: p.route_short_name, name: p.route_long_name, color: p.route_color ? `#${p.route_color}` : null,
+          variant: p.variant_id, direction_id: p.direction_id, basic: p.basic, shape_id: p.shape_id, headsigns: p.trip_headsigns,
+          variants: p.variants, trips: p.trips, geometry_source: p.geometry_source, osm_extract_date: p.osm_extract_date,
+        },
+      };
+    }),
+  };
 }
 
 /**
@@ -156,6 +176,13 @@ export function createApp({ cfg, operators, log, clock, adminToken }) {
   const unavailable = (detail) => ({ ...problem(503, detail), headers: { 'Retry-After': '60' } });
   const noRelease = () => unavailable('Nie ma wczytanego wydania rozkładu — rozkładu zastępczego nie ma.');
   const moduleOff = (name) => problem(404, `Nakładka ${name} jest wyłączona w tej instancji.`);
+  /** Parametr o dawnej nazwie jest błędem: przemilczany dałby odpowiedź bez filtra. */
+  function renamedParam(c, names) {
+    for (const [old, name] of Object.entries(names)) {
+      if (c.query.has(old)) return problem(400, `Parametr ${old} nazywa się teraz ${name}.`);
+    }
+    return null;
+  }
   const badDate = () => problem(400, 'Data w formacie RRRR-MM-DD.');
 
   function derived(c, name) {
@@ -178,15 +205,13 @@ export function createApp({ cfg, operators, log, clock, adminToken }) {
 
   const parsedGeo = new Lru(4);
   const routeViews = new Lru(64);
-  function routes(c, { per, line }) {
-    if (per !== null && per !== 'variant' && per !== 'line') return problem(400, 'Parametr per: variant albo line.');
+  /** Widok pliku przebiegów, liczony raz na treść pliku i parametry. */
+  function geoView(c, key, view) {
     const d = derived(c, 'routes.geojson');
     if (d.error) return d.error;
-    const split = per ?? 'variant';
-    if (split === 'variant' && line === null) return fileResult(d.entry, GEOJSON_TYPE, CACHE.long);
-    const body = routeViews.get(`${d.entry.etag}|${split}|${line ?? ''}`, () => {
+    const body = routeViews.get(`${d.entry.etag}|${key}`, () => {
       const fc = parsedGeo.get(d.entry.etag, () => JSON.parse(d.entry.buf.toString('utf8')));
-      return Buffer.from(JSON.stringify(routeView(fc, split, line)));
+      return Buffer.from(JSON.stringify(view(fc)));
     });
     return { status: 200, body, type: GEOJSON_TYPE, cache: CACHE.long, lastModified: d.entry.mtimeMs };
   }
@@ -200,10 +225,11 @@ export function createApp({ cfg, operators, log, clock, adminToken }) {
     });
   }
 
-  const reconciliations = new Lru(4);
-  /** Raport niezgodności z angielskimi nazwami pól, przekształcony raz na treść pliku. */
-  function reconciliationResult(entry) {
-    const body = reconciliations.get(entry.etag, () => Buffer.from(JSON.stringify(keys.reconciliationKeys(JSON.parse(entry.buf.toString('utf8'))))));
+  const REPORT_KEYS = { 'build.json': keys.buildReportKeys, 'reconciliation.json': keys.reconciliationKeys };
+  const reports = new Lru(8);
+  /** Raport z nazwami pól odpowiedzi, przekształcony raz na treść pliku. */
+  function reportResult(name, entry) {
+    const body = reports.get(`${name}|${entry.etag}`, () => Buffer.from(JSON.stringify(REPORT_KEYS[name](JSON.parse(entry.buf.toString('utf8'))))));
     return { status: 200, body, type: JSON_TYPE, cache: CACHE.short, lastModified: entry.mtimeMs };
   }
 
@@ -223,7 +249,7 @@ export function createApp({ cfg, operators, log, clock, adminToken }) {
   function statusResult(focus, nowMs) {
     let body;
     try {
-      body = keys.statusKeys(views.statusView({ cfg, operators, focus, nowMs, log }));
+      body = views.statusView({ cfg, operators, focus, nowMs, log });
     } catch (e) {
       // `status` odpowiada 200, dopóki proces żyje (13.4) — także gdy diagnostyka zawiedzie.
       log.error('status', e);
@@ -277,16 +303,14 @@ export function createApp({ cfg, operators, log, clock, adminToken }) {
 
     async archiveIndex(c) {
       const days = [...((await c.op.engine.archiveDays()) ?? [])].sort((a, b) => String(a.date).localeCompare(String(b.date)));
-      return ok(keys.english({
-        wlaczone: true,
-        dni: days.map((d) => d.date),
-        od: days[0]?.date ?? null,
-        do: days.at(-1)?.date ?? null,
-        bajtow: days.reduce((s, d) => s + (Number(d.bytes) || 0), 0),
-        zapisanychWTymUruchomieniu: null,
-        blad: null,
-        days: days.map((d) => ({ date: d.date, closed: !!d.closed, bytes: d.bytes ?? null, url: `${c.pub}/gtfs-rt/archive/${d.date}.jsonl.gz` })),
-      }, keys.ARCHIVE), CACHE.short);
+      return ok({
+        enabled: true,
+        dates: days.map((d) => d.date),
+        from: days[0]?.date ?? null,
+        to: days.at(-1)?.date ?? null,
+        bytes: days.reduce((s, d) => s + (Number(d.bytes) || 0), 0),
+        days: days.map((d) => ({ service_date: d.date, closed: !!d.closed, bytes: d.bytes ?? null, url: `${c.pub}/gtfs-rt/archive/${d.date}.jsonl.gz` })),
+      }, CACHE.short);
     },
 
     async archiveDay(c, p) {
@@ -340,7 +364,18 @@ export function createApp({ cfg, operators, log, clock, adminToken }) {
       return d.error ?? fileResult(d.entry, GEOJSON_TYPE, CACHE.long);
     },
 
-    routesGeojson: (c) => routes(c, { per: c.query.get('per'), line: c.query.get('line') }),
+    routesGeojson(c) {
+      const renamed = renamedParam(c, { line: 'route_id' });
+      if (renamed) return renamed;
+      const per = c.query.get('per') ?? 'variant';
+      const routeId = c.query.get('route_id');
+      if (per !== 'variant' && per !== 'route') return problem(400, 'Parametr per: variant albo route.');
+      if (per === 'variant' && routeId === null) {
+        const d = derived(c, 'routes.geojson');
+        return d.error ?? fileResult(d.entry, GEOJSON_TYPE, CACHE.long);
+      }
+      return geoView(c, `${per}|${routeId ?? ''}`, (fc) => routeView(fc, per, routeId));
+    },
 
     openapi(c) {
       const lang = portal.langOf(c.query.get('lang'));
@@ -348,26 +383,26 @@ export function createApp({ cfg, operators, log, clock, adminToken }) {
       return { status: 200, body, type: 'application/yaml; charset=utf-8', cache: CACHE.medium };
     },
 
-    variants: (c) => ok(views.variantsView(c.op, { line: c.query.get('line') }), CACHE.long),
+    variants: (c) => renamedParam(c, { line: 'route_id' }) ?? ok(views.variantsView(c.op, { routeId: c.query.get('route_id') }), CACHE.long),
 
-    tripRegister: (c) => ok(views.tripRegisterView(c.op, {
+    tripRegister: (c) => renamedParam(c, { line: 'route_id', key: 'trip_id' }) ?? ok(views.tripRegisterView(c.op, {
       operatorTripId: c.query.get('operator_trip_id'),
-      key: c.query.get('key'),
-      line: c.query.get('line'),
+      tripId: c.query.get('trip_id'),
+      routeId: c.query.get('route_id'),
       dayType: c.query.get('day_type'),
     }), CACHE.long),
 
     vehicles(c) {
       const cur = c.op.engine.current(c.nowMs);
-      return ok(cur?.vehicles ?? { vehicles: [] }, CACHE.realtime, { lastModified: Number.isFinite(cur?.header_ms) ? cur.header_ms : undefined });
+      return ok(cur?.vehicles ?? { timestamp: null, count: 0, vehicles: [] }, CACHE.realtime, { lastModified: Number.isFinite(cur?.header_ms) ? cur.header_ms : undefined });
     },
 
-    historyDays: async (c) => ok(keys.english(await c.op.engine.history.days(), keys.HISTORY_DAYS), CACHE.short),
+    historyDays: async (c) => ok(await c.op.engine.history.days(), CACHE.short),
 
     async historyDay(c, p) {
       if (!DATE_RE.test(p.date)) return badDate();
       const v = await c.op.engine.history.day(p.date);
-      return v ? ok(keys.english(v, keys.HISTORY_DAY), CACHE.short) : problem(404, 'Nie mamy danych z tej doby.');
+      return v ? ok(v, CACHE.short) : problem(404, 'Nie mamy danych z tej doby.');
     },
 
     async historyJourneys(c, p) {
@@ -377,6 +412,8 @@ export function createApp({ cfg, operators, log, clock, adminToken }) {
     },
 
     async historySummary(c) {
+      const renamed = renamedParam(c, { line: 'route_id' });
+      if (renamed) return renamed;
       const from = c.query.get('from');
       const to = c.query.get('to');
       if ((from !== null && !DATE_RE.test(from)) || (to !== null && !DATE_RE.test(to))) return badDate();
@@ -389,11 +426,11 @@ export function createApp({ cfg, operators, log, clock, adminToken }) {
         f ??= list[0] ?? today;
         t ??= list.at(-1) ?? today;
       }
-      return ok(keys.english(await c.op.engine.history.summary(f, t, { line: c.query.get('line') }), keys.HISTORY_SUMMARY), CACHE.short);
+      return ok(await c.op.engine.history.summary(f, t, { routeId: c.query.get('route_id') }), CACHE.short);
     },
 
     traffic: () => ok({
-      updated: null,
+      timestamp: null,
       window_days: null,
       city_congestion: null,
       segments: [],
@@ -409,7 +446,7 @@ export function createApp({ cfg, operators, log, clock, adminToken }) {
     report: (name) => (c) => {
       const e = files.read(c.op.reportPath(name));
       if (!e) return problem(404, 'Raportu jeszcze nie ma.');
-      return name === 'reconciliation.json' ? reconciliationResult(e) : fileResult(e, JSON_TYPE, CACHE.short);
+      return reportResult(name, e);
     },
 
     status: (c) => statusResult(c.op, c.nowMs),
@@ -498,7 +535,10 @@ export function createApp({ cfg, operators, log, clock, adminToken }) {
       return { status: 200, body: buf, type: 'text/csv; charset=utf-8', cache: CACHE.medium, lastModified: c.op.release.mtimeMs };
     },
 
-    shapes: (c) => routes(c, { per: 'variant', line: c.query.get('line') }),
+    shapes(c) {
+      const line = c.query.get('line');
+      return geoView(c, `shapes|${line ?? ''}`, (fc) => legacyShapes(fc, line));
+    },
   };
 
   /** Ścieżki 1.0.0 względem prefiksu przewoźnika. */

@@ -99,8 +99,8 @@ test('zadanie nocne: doba niezamknięta — brak paczki; punktualność doby = p
   const p = punctualityOfDay({ day: D, rtDir, releaseZip: null, profile });
   const file = JSON.parse(fs.readFileSync(path.join(rtDir, 'punctuality', `${D}.json`), 'utf8'));
   assert.deepEqual(p, file);
-  assert.equal(p.razem.obserwacji, 2);
-  assert.equal(p.razem.mediana, 40);
+  assert.equal(p.total.observations, 2);
+  assert.equal(p.total.median, 40);
   assert.equal(punctualityOfDay({ day: '2026-12-07', rtDir, profile }), null);
   // Bez wydania paczka też powstaje (rozkładowe pola puste), dalej zgodna ze schematami.
   const bare = buildTidesPackage({ day: D, rows: readClosedDay(rtDir, D), schedule: null, profile });

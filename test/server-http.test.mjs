@@ -210,7 +210,7 @@ for (const mode of MODES) {
         for (const l of lines) JSON.parse(l);
         const index = (await s.get(`/${SLUG}/gtfs-rt/archive`)).json();
         assert.ok(index.dates.includes(CLOSED_DAY));
-        assert.ok(index.days.some((d) => d.date === CLOSED_DAY && d.closed === true));
+        assert.ok(index.days.some((d) => d.service_date === CLOSED_DAY && d.closed === true));
       } finally {
         s.setNow(NOW_MS);
       }
@@ -238,11 +238,11 @@ for (const mode of MODES) {
     });
 
     test('dziennik żądań: bez adresów odwiedzających i bez zapytań', async () => {
-      await s.get(`/${SLUG}/v1/variants?line=3&token=tajne`, { 'X-Forwarded-For': '203.0.113.7' });
+      await s.get(`/${SLUG}/v1/variants?route_id=L3&token=tajne`, { 'X-Forwarded-For': '203.0.113.7' });
       const http = s.lines.filter((l) => l.includes('"msg":"http"'));
       assert.ok(http.length > 5);
       for (const l of http) {
-        for (const bad of ['127.0.0.1', '203.0.113.7', '::ffff', 'tajne', 'line=3']) assert.ok(!l.includes(bad), `dziennik zawiera ${bad}: ${l}`);
+        for (const bad of ['127.0.0.1', '203.0.113.7', '::ffff', 'tajne', 'route_id=L3']) assert.ok(!l.includes(bad), `dziennik zawiera ${bad}: ${l}`);
       }
     });
   });

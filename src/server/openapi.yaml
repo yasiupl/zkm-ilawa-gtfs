@@ -177,7 +177,7 @@ paths:
       tags: [core]
       operationId: rtArchiveIndex
       summary: "Indeks archiwum RT"
-      description: "Doby obsługi zapisane w archiwum RT: `dates`, `from`, `to`, `bytes` oraz `days[]` z informacją, czy doba jest zamknięta, i adresem pliku."
+      description: "Doby obsługi zapisane w archiwum RT: `dates`, `from`, `to`, `bytes` oraz `days[]` z dobą (`service_date`), rozmiarem, adresem pliku i informacją, czy doba jest zamknięta."
       responses:
         "200":
           description: "Indeks archiwum."
@@ -190,7 +190,7 @@ paths:
       tags: [core]
       operationId: rtArchiveDay
       summary: "Archiwum RT jednej doby obsługi"
-      description: "Wiersz JSONL na każdy nowy odczyt pojazdu w służbie. Doba zamknięta jest niezmienna (immutable); doba bieżąca — zestawienie odświeżane najwyżej raz na minutę."
+      description: "Wiersz JSONL na każdy nowy odczyt pojazdu w służbie. Nazwy pól są z GTFS i GTFS-RT: `trip_id`, `route_id`, `vehicle_id`, `latitude`, `longitude`, `delay`, `stop_id`, `current_stop_sequence`, `timestamp`. Doba zamknięta jest niezmienna (immutable); doba bieżąca — zestawienie odświeżane najwyżej raz na minutę."
       parameters:
         - name: date
           in: path
@@ -292,7 +292,7 @@ paths:
       tags: [overlays]
       operationId: stopsGeojson
       summary: "Słupki (GeoJSON)"
-      description: "Każdy słupek bieżącego wydania jako osobny punkt, z liniami i kierunkami odjazdów."
+      description: "Każdy słupek bieżącego wydania jako osobny punkt: `stop_id`, `stop_code`, `stop_name`, linie (`route_ids`, `route_short_names`) i kierunki odjazdów (`trip_headsigns`)."
       responses:
         "200":
           description: "FeatureCollection."
@@ -303,21 +303,21 @@ paths:
       tags: [overlays]
       operationId: routesGeojson
       summary: "Przebiegi wariantów (GeoJSON)"
-      description: "Przebieg każdego wariantu z shapes.txt bieżącego wydania. `?line=` zawęża do linii, `?per=line` łączy warianty linii w jeden obiekt (MultiLineString)."
+      description: "Przebieg każdego wariantu z shapes.txt bieżącego wydania; pola jak w routes.txt i trips.txt. `?route_id=` zawęża do linii, `?per=route` łączy warianty linii w jeden obiekt (MultiLineString)."
       parameters:
-        - name: line
+        - name: route_id
           in: query
           required: false
-          description: "Oznaczenie linii."
+          description: "Tylko ta linia (`route_id` z routes.txt, np. `L1`)."
           schema:
             type: string
         - name: per
           in: query
           required: false
-          description: "`variant` (domyślnie) albo `line`."
+          description: "`variant` (domyślnie) albo `route`."
           schema:
             type: string
-            enum: [variant, line]
+            enum: [variant, route]
       responses:
         "200":
           description: "FeatureCollection."
@@ -350,12 +350,12 @@ paths:
       tags: [api]
       operationId: variants
       summary: "Rejestr linii i wariantów z liczbą kursów z bieżącego wydania"
-      description: "Ciąg słupków wariantu (z powtórzeniami), kierunek, cel, wariant podstawowy. Liczba kursów `trips` według typu dnia jest liczona z bieżącego wydania po kluczach trip_id, nie z rejestru; wariant bez kursów ma zera."
+      description: "Ciąg słupków wariantu (`stop_ids`, z powtórzeniami), kierunek, cel, wariant podstawowy. Liczba kursów `trips` według typu dnia jest liczona z bieżącego wydania po `trip_id`, nie z rejestru; wariant bez kursów ma zera."
       parameters:
-        - name: line
+        - name: route_id
           in: query
           required: false
-          description: "Tylko ta linia."
+          description: "Tylko ta linia (`route_id` z routes.txt, np. `L1`)."
           schema:
             type: string
       responses:
@@ -369,31 +369,31 @@ paths:
     get:
       tags: [api]
       operationId: tripRegister
-      summary: "Rejestr kursów: klucz ↔ numer przewoźnika ↔ brygada"
-      description: "Migawka kursów ze statusem i pochodzeniem. `?operator_trip_id=` zwraca wyłącznie klucz aktywny; wpisy zastąpione zostają dla danych historycznych."
+      summary: "Rejestr kursów: trip_id ↔ numer przewoźnika ↔ brygada"
+      description: "Migawka kursów ze statusem (`active` albo `replaced`) i pochodzeniem. `?operator_trip_id=` zwraca wyłącznie kurs aktywny; wpisy zastąpione zostają dla danych historycznych."
       parameters:
         - name: operator_trip_id
           in: query
           required: false
-          description: "Numer kursu przewoźnika — wynik to wyłącznie klucz aktywny."
+          description: "Numer kursu przewoźnika — wynik to wyłącznie kurs aktywny."
           schema:
             type: string
-        - name: key
+        - name: trip_id
           in: query
           required: false
-          description: "Klucz kursu (trip_id)."
+          description: "Kurs (`trip_id` z trips.txt)."
           schema:
             type: string
-        - name: line
+        - name: route_id
           in: query
           required: false
-          description: "Linia z klucza."
+          description: "Tylko ta linia (`route_id` z routes.txt, np. `L1`)."
           schema:
             type: string
         - name: day_type
           in: query
           required: false
-          description: "Typ dnia przewoźnika z klucza."
+          description: "Typ dnia przewoźnika, np. `R`."
           schema:
             type: string
       responses:
@@ -407,13 +407,15 @@ paths:
     get:
       tags: [api]
       operationId: vehicles
-      summary: "Pojazdy z pozycją GPS, linią, celem, odchyłką i poziomem wiązania"
-      description: "Widok wyprowadzony z vehicle-positions, trip-updates i bieżącego wydania — nie niesie nic ponad nie. Istnieje dla stron, które potrzebują pozycji GPS."
+      summary: "Pojazdy z pozycją GPS, linią, celem i odchyłką"
+      description: "Widok wyprowadzony z vehicle-positions, trip-updates i bieżącego wydania — nie niesie nic ponad nie, a pola nazywają się tak samo. Istnieje dla stron, które potrzebują pozycji GPS."
       responses:
         "200":
           description: "Pojazdy."
           content:
-            application/json: {}
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Vehicles"
   /v1/history/days:
     get:
       tags: [api]
@@ -457,7 +459,7 @@ paths:
       tags: [api]
       operationId: historyJourneys
       summary: "Dziennik obserwacji doby"
-      description: "Wykonania kursów: klucz, pojazdy, brygady, numery zadań, poziomy wiązania, pierwszy i ostatni odczyt. Wykonanie bez wiązania ma klucz null."
+      description: "Wykonania kursów: `trip_id`, pojazdy (`vehicle_ids`), brygady (`block_ids`), numery kursów przewoźnika (`operator_trip_ids`), poziomy wiązania, pierwszy i ostatni odczyt. Wykonanie bez wiązania ma `trip_id` null."
       parameters:
         - name: date
           in: path
@@ -470,7 +472,9 @@ paths:
         "200":
           description: "Dziennik obserwacji."
           content:
-            application/json: {}
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Journeys"
         "404":
           $ref: "#/components/responses/Problem"
   /v1/history/summary:
@@ -494,10 +498,10 @@ paths:
           schema:
             type: string
             format: date
-        - name: line
+        - name: route_id
           in: query
           required: false
-          description: "Tylko ta linia."
+          description: "Tylko ta linia (`route_id` z routes.txt, np. `L1`)."
           schema:
             type: string
       responses:
@@ -1003,7 +1007,7 @@ components:
           type: string
     Variants:
       type: object
-      required: [operator, release, feed_version, lines, variants]
+      required: [operator, release, feed_version, routes, variants]
       properties:
         operator:
           type: string
@@ -1012,40 +1016,42 @@ components:
           type: [string, "null"]
         feed_version:
           type: [string, "null"]
-        lines:
+        routes:
           type: array
           items:
             type: object
-            required: [line, route_id, name, color, text_color]
+            required: [route_id, route_short_name, route_long_name, route_color, route_text_color]
             properties:
-              line:
-                type: string
               route_id:
                 type: string
-              name:
+              route_short_name:
                 type: string
-              color:
+              route_long_name:
+                type: string
+              route_color:
                 type: [string, "null"]
-              text_color:
+              route_text_color:
                 type: [string, "null"]
         variants:
           type: array
           items:
             type: object
-            required: [id, line, variant_no, direction, destination, stops, basic, basic_note, trips]
+            required: [variant_id, route_id, route_short_name, variant_no, direction_id, trip_headsign, stop_ids, basic, basic_note, trips]
             properties:
-              id:
+              variant_id:
                 type: string
-              line:
+              route_id:
+                type: [string, "null"]
+              route_short_name:
                 type: string
               variant_no:
                 type: integer
-              direction:
+              direction_id:
                 type: integer
                 enum: [0, 1]
-              destination:
+              trip_headsign:
                 type: string
-              stops:
+              stop_ids:
                 type: array
                 description: "Ciąg słupków z rejestru, z powtórzeniami."
                 items:
@@ -1068,25 +1074,153 @@ components:
           type: [string, "null"]
         summary:
           type: object
+          properties:
+            trips:
+              type: integer
+            active:
+              type: integer
+            with_operator_trip_id:
+              type: integer
+            with_block_id:
+              type: integer
         trips:
           type: array
           items:
             type: object
             properties:
-              key:
-                type: string
-              trip:
+              trip_id:
                 type: string
               operator_trip_id:
                 type: [string, "null"]
+                description: "Numer kursu w systemie przewoźnika."
               block_id:
                 type: [string, "null"]
+                description: "Brygada."
               status:
                 type: string
+                enum: [active, replaced]
               successor:
                 type: [string, "null"]
+                description: "`trip_id` kursu, który zastąpił ten wpis."
               replaced_on:
                 type: [string, "null"]
+              source:
+                type: [string, "null"]
+              confirmations:
+                type: [integer, "null"]
+              checked_at:
+                type: [string, "null"]
+              note:
+                type: [string, "null"]
+    Vehicles:
+      type: object
+      required: [timestamp, count, vehicles]
+      properties:
+        timestamp:
+          type: [integer, "null"]
+          description: "Czas odpowiedzi przewoźnika (sekundy epoki), jak w nagłówku kanału."
+        count:
+          type: integer
+        vehicles:
+          type: array
+          items:
+            type: object
+            properties:
+              vehicle_id:
+                type: string
+              route_id:
+                type: [string, "null"]
+              route_short_name:
+                type: [string, "null"]
+              trip_id:
+                type: [string, "null"]
+              trip_headsign:
+                type: [string, "null"]
+              direction_id:
+                type: [integer, "null"]
+              start_date:
+                type: [string, "null"]
+                description: "Doba kursu RRRRMMDD, jak w GTFS-RT."
+              start_time:
+                type: [string, "null"]
+              end_time:
+                type: [string, "null"]
+              latitude:
+                type: number
+              longitude:
+                type: number
+              delay:
+                type: [integer, "null"]
+                description: "Odchyłka w sekundach; plus to opóźnienie."
+              trip_source:
+                type: [string, "null"]
+              in_service:
+                type: boolean
+              stop_id:
+                type: [string, "null"]
+                description: "Następny słupek."
+              stop_name:
+                type: [string, "null"]
+              timestamp:
+                type: [integer, "null"]
+                description: "Czas odczytu GPS (sekundy epoki)."
+    Journeys:
+      type: object
+      properties:
+        v:
+          type: integer
+        operator:
+          type: string
+        service_date:
+          type: string
+        day_type:
+          type: [string, "null"]
+        closed:
+          type: boolean
+        feed_version:
+          type: [string, "null"]
+        journeys:
+          type: array
+          items:
+            type: object
+            properties:
+              trip_id:
+                type: [string, "null"]
+              route_id:
+                type: [string, "null"]
+              route_short_name:
+                type: [string, "null"]
+              variant_id:
+                type: [string, "null"]
+              start_time:
+                type: [string, "null"]
+              first_ms:
+                type: integer
+              last_ms:
+                type: integer
+              readings:
+                type: integer
+              vehicle_ids:
+                type: array
+                items:
+                  type: string
+              block_ids:
+                type: array
+                items:
+                  type: string
+              operator_trip_ids:
+                type: array
+                items:
+                  type: string
+              levels:
+                type: array
+                items:
+                  type: integer
+              reported_start_times:
+                type: array
+                description: "Starty podane przez pojazdy."
+                items:
+                  type: string
     Status:
       type: object
       required: [ready, publisher, operators]
@@ -1130,7 +1264,7 @@ components:
           items:
             type: object
             properties:
-              version:
+              release:
                 type: string
                 description: "Nazwa wydania: początek ważności i skrót treści."
               url:
@@ -1185,16 +1319,12 @@ components:
           type: [string, "null"]
         bytes:
           type: integer
-        written_this_run:
-          type: [integer, "null"]
-        error:
-          type: [string, "null"]
         days:
           type: array
           items:
             type: object
             properties:
-              date:
+              service_date:
                 type: string
               closed:
                 type: boolean
@@ -1222,10 +1352,6 @@ components:
           description: "Odczyty zapisane od uruchomienia serwera."
         duplicates_skipped:
           type: integer
-        raw_days:
-          type: [integer, "null"]
-        error:
-          type: [string, "null"]
     PunctualityStats:
       type: object
       properties:
@@ -1255,6 +1381,8 @@ components:
     HistoryDay:
       type: object
       properties:
+        v:
+          type: integer
         service_date:
           type: string
         built_at:
@@ -1275,9 +1403,9 @@ components:
           type: integer
         trips:
           type: integer
-        lines:
+        routes:
           type: object
-          description: "Według linii."
+          description: "Według linii (`route_id`)."
           additionalProperties:
             $ref: "#/components/schemas/PunctualityStats"
         hours:
@@ -1312,14 +1440,14 @@ components:
           type: integer
         observations:
           type: integer
-        line:
+        route_id:
           type: [string, "null"]
           description: "Linia z zapytania."
         total:
           $ref: "#/components/schemas/PunctualityStats"
-        lines:
+        routes:
           type: object
-          description: "Według linii."
+          description: "Według linii (`route_id`)."
           additionalProperties:
             $ref: "#/components/schemas/PunctualityStats"
         days:

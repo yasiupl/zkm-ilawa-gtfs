@@ -109,6 +109,8 @@ B  <releases>/<slug>/releases.json                         indeks wydań = wska�
 B  <releases>/<slug>/releases/<początek>-<skrót>.zip       wydanie, niezmienne
 C  <rt>/<slug>/archive/<doba>.jsonl[.gz]                   archiwum RT (pisze serwer; .gz po zamknięciu doby)
 C  <rt>/<slug>/observations/<doba>.json                    dziennik obserwacji doby (pisze serwer, atomowo)
+C  <rt>/<slug>/punctuality/<doba>.json                     zestawienie punktualności zamkniętej doby (pisze serwer)
+C  <rt>/<slug>/{archive,observations,punctuality}-v1/      oryginały dób przeliczonych z poprzedniego kształtu
 D  <out>/<slug>/reports/build.json                         raport budowy (zawsze, także po odrzuceniu)
 D  <out>/<slug>/reports/reconciliation.json, proposals.json  uzgadniacz
 D  <out>/<slug>/derived/<wydanie>/{netex.zip,stops.geojson,routes.geojson}   pliki pochodne wydania
@@ -287,8 +289,15 @@ pełna lista stron z wykazu słupków, wzorców i rejestru wariantów, nie z pot
   (`src/lib/protobuf.mjs`). Ta sama migawka + wydanie + chwila → ta sama odpowiedź.
 - Archiwum RT, dziennik obserwacji, punktualność, SIRI-Lite, TIDES, `v1/vehicles` — sekcje 11.7–11.10.
   Ścieżki, które istniały w dotychczasowym serwerze (`gtfs-rt/archive/*`, `v1/vehicles`,
-  `v1/history/*`, `siri/*`), mają angielskie nazwy pól (`src/server/keys.mjs`, N17); dawny kształt
-  zostaje tylko na ścieżkach wycofywanych (9.4).
+  `v1/history/*`, `siri/*`), mają angielskie nazwy pól (N17); dawny kształt zostaje tylko na
+  ścieżkach wycofywanych (9.4).
+- **Jedna rzecz ma jedną nazwę**, tę samą w paczce, w archiwum, w dzienniku i w API: z GTFS, potem
+  z GTFS-RT, potem z TIDES; własną tylko wtedy, gdy żaden z nich jej nie ma (`variant_id`,
+  `operator_trip_id`). Pilnuje tego `test/server-keys.test.mjs`. `trip_id` ma postać lokalną
+  (jak w `trips.txt`), linia ma `route_id` (`L1`) i `route_short_name` (`1`). Indeks wydań
+  i raport uzgadniacza mają na dysku nazwy wewnętrzne; na odpowiedź zamienia je `src/server/keys.mjs`.
+- Zmiana kształtu wiersza archiwum albo dziennika podnosi jego `v`; doby w poprzednim kształcie
+  przelicza `src/rt/upgrade.mjs` przy starcie serwera, przed silnikiem, z kopią oryginału w `*-v1/`.
 - `src/replay/index.mjs`: odtwarza archiwum RT i dziennik obserwacji doby z archiwum surowego do
   własnego katalogu; wynik równy zapisanemu przez serwer.
 
@@ -302,10 +311,10 @@ createRtEngine({ profile, rtDir /* <rt>/<slug> */, log, registry /* Registry z s
                                      // dziennik obserwacji (zapis atomowy, najwyżej co 10 s), zamknięcie minionej doby
   current(nowMs) → {                 // czas życia ramki liczony do nowMs; wynik w pamięci najwyżej 1 s
     vehiclePositions: { pb: Buffer, json: object }, tripUpdates: {...}, alerts: {...},
-    vehicles: object,                // odpowiedź v1/vehicles (kształt dotychczasowy, nadzbiór)
+    vehicles: object,                // odpowiedź v1/vehicles (nazwy pól z GTFS-RT)
     header_ms: number|null },
   siri(kind /* 'vehicle-monitoring'|'stop-monitoring' */, query /* URLSearchParams */, nowMs) → object,
-  history: { days(), day(date), journeys(date), summary(from, to) },   // v1/history/* (11.8); doba bieżąca w pamięci ≤ 1/min
+  history: { days(), day(date), journeys(date), summary(from, to, { routeId }) },   // v1/history/* (11.8); doba bieżąca w pamięci ≤ 1/min
   archiveDays() → [{ date, closed, bytes }], archiveFile(date) → ścieżka .jsonl.gz zamkniętej doby albo null,
   stats(nowMs) → { vehicles: {bound, unbound}, levels: {'1','2','3','none'}, conflicts_total,
                    calendar_mismatch: 0|1, delay: {median, p90, min, max}, snapshot_age_s },
@@ -316,15 +325,16 @@ createRtEngine({ profile, rtDir /* <rt>/<slug> */, log, registry /* Registry z s
 **Dziennik obserwacji** (`<rt>/<slug>/observations/<doba>.json`, schemat `schemas/observation-log.schema.json`):
 
 ```json
-{ "v": 1, "operator": "zkm-ilawa", "service_date": "2026-12-08", "day_type": "R", "closed": false, "feed_version": "…",
-  "journeys": [ { "key": "Z1-R-3-03-1-2215", "trip": "zkm-ilawa:Z1-R-3-03-1-2215",
-                  "line": "3", "variant": "3_3_1", "planned_start": "22:15:00",
+{ "v": 2, "operator": "zkm-ilawa", "service_date": "2026-12-08", "day_type": "R", "closed": false, "feed_version": "…",
+  "journeys": [ { "trip_id": "Z1-R-3-03-1-2215", "route_id": "L3", "route_short_name": "3",
+                  "variant_id": "3_3_1", "start_time": "22:15:00",
                   "first_ms": 0, "last_ms": 0, "readings": 0,
-                  "vehicles": ["15"], "brigades": ["2BA"], "tasks": ["1974"], "levels": [1] } ] }
+                  "vehicle_ids": ["15"], "block_ids": ["2BA"], "operator_trip_ids": ["1974"],
+                  "levels": [1], "reported_start_times": ["22:15:00"] } ] }
 ```
 
-Wykonanie bez wiązania ma `key: null`, `trip: null` i jest rozpoznawane po `line` + `variant` +
-`planned_start` — z tego uzgadniacz wie o kursach jadących, których nie ma w rejestrze (Załącznik D).
+Wykonanie bez wiązania ma `trip_id: null` i jest rozpoznawane po `route_short_name` + `variant_id` +
+`start_time` — z tego uzgadniacz wie o kursach jadących, których nie ma w rejestrze (Załącznik D).
 Uzgadniacz czyta dzienniki (klasa C) i archiwum surowe, nigdy wyników budowy (8.5).
 
 ## 11. Serwer (SERWER)

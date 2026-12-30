@@ -8,6 +8,7 @@
 import { parseKey, qualify } from '../key.mjs';
 import { formatHms, isoLocal, serviceTimeToEpochMs, epochMsToServiceTime, compactDate } from '../lib/time.mjs';
 import { PROGRAM } from '../version.mjs';
+import { REGISTER_STATUS } from './keys.mjs';
 
 const byLine = (a, b) => String(a).localeCompare(String(b), 'pl', { numeric: true });
 const lineKey = (line) => String(line ?? '').replaceAll('-', '');
@@ -79,54 +80,57 @@ export function variantTripCounts(op) {
 }
 
 /** `v1/variants` (9.2) — rejestr linii i wariantów z liczbą kursów z bieżącego wydania. */
-export function variantsView(op, { line = null } = {}) {
+export function variantsView(op, { routeId = null } = {}) {
   const base = op.memo('v1-variants', () => {
     const { counts } = variantTripCounts(op);
+    const routeOf = new Map([...(op.registers?.lines?.values() ?? [])].map((l) => [l.line, l.route_id]));
     return {
       operator: op.slug,
       release: op.release?.name ?? null,
       feed_version: op.release?.feedVersion ?? null,
-      lines: [...(op.registers?.lines?.values() ?? [])].map((l) => ({
-        line: l.line, route_id: l.route_id, name: l.name ?? '', color: l.color ?? null, text_color: l.text_color ?? null,
+      routes: [...(op.registers?.lines?.values() ?? [])].map((l) => ({
+        route_id: l.route_id, route_short_name: l.line, route_long_name: l.name ?? '', route_color: l.color ?? null, route_text_color: l.text_color ?? null,
       })),
       variants: [...(op.registers?.variants?.values() ?? [])].map((v) => ({
-        id: v.id,
-        line: v.line,
+        variant_id: v.id,
+        route_id: routeOf.get(v.line) ?? null,
+        route_short_name: v.line,
         variant_no: v.variant_no,
-        direction: v.direction,
-        destination: v.destination,
-        stops: [...v.stops],
+        direction_id: v.direction,
+        trip_headsign: v.destination,
+        stop_ids: [...v.stops],
         basic: !!v.basic,
         basic_note: v.basic_note ?? null,
         trips: counts.get(v.id),
       })),
     };
   });
-  if (line === null) return base;
-  return { ...base, lines: base.lines.filter((l) => l.line === line), variants: base.variants.filter((v) => v.line === line) };
+  if (routeId === null) return base;
+  return { ...base, routes: base.routes.filter((r) => r.route_id === routeId), variants: base.variants.filter((v) => v.route_id === routeId) };
 }
 
 /**
  * `v1/trip-register` (9.2) — migawka kursów. `operator_trip_id` zwraca wyłącznie klucze
  * aktywne (6.6): wpisy zastąpione są w rejestrze po to, żeby czytać historię.
  */
-export function tripRegisterView(op, { operatorTripId = null, key = null, line = null, dayType = null } = {}) {
-  if (operatorTripId === null && key === null && line === null && dayType === null) {
+export function tripRegisterView(op, { operatorTripId = null, tripId = null, routeId = null, dayType = null } = {}) {
+  if (operatorTripId === null && tripId === null && routeId === null && dayType === null) {
     return op.memo('v1-trip-register', () => tripRegisterOf(op, {}));
   }
-  return tripRegisterOf(op, { operatorTripId, key, line, dayType });
+  return tripRegisterOf(op, { operatorTripId, tripId, routeId, dayType });
 }
 
-function tripRegisterOf(op, { operatorTripId = null, key = null, line = null, dayType = null }) {
+function tripRegisterOf(op, { operatorTripId = null, tripId = null, routeId = null, dayType = null }) {
   const all = [...(op.registers?.trips?.values() ?? [])];
   let trips = all;
   if (operatorTripId !== null) trips = trips.filter((t) => t.status === 'aktywny' && String(t.operator_trip_id ?? '') === operatorTripId);
-  if (key !== null) trips = trips.filter((t) => t.key === key);
-  if (line !== null || dayType !== null) {
+  if (tripId !== null) trips = trips.filter((t) => t.key === tripId);
+  if (routeId !== null || dayType !== null) {
+    const lines = new Set([...(op.registers?.lines?.values() ?? [])].filter((l) => l.route_id === routeId).map((l) => lineKey(l.line)));
     trips = trips.filter((t) => {
       try {
         const k = parseKey(t.key);
-        return (line === null || k.line === lineKey(line)) && (dayType === null || k.dayType === dayType);
+        return (routeId === null || lines.has(k.line)) && (dayType === null || k.dayType === dayType);
       } catch {
         return false;
       }
@@ -142,7 +146,7 @@ function tripRegisterOf(op, { operatorTripId = null, key = null, line = null, da
       with_operator_trip_id: active.filter((t) => t.operator_trip_id).length,
       with_block_id: active.filter((t) => t.block_id).length,
     },
-    trips: trips.map((t) => ({ ...t, trip: qualify(op.slug, t.key) })),
+    trips: trips.map(({ key, status, ...t }) => ({ trip_id: key, ...t, status: REGISTER_STATUS[status] ?? status })),
   };
 }
 
@@ -450,8 +454,7 @@ function rawVehicleCount(op) {
 
 /**
  * `status` instancji (13.4, CONTRACTS 11) z polami dotychczasowej odpowiedzi dla przewoźnika
- * `focus` (z prefiksu adresu albo domyślnego) — strona danych wydawcy czyta z niej
- * `vehicles.inService`, `vehicles.total` i `matched.schedule`.
+ * `focus` (z prefiksu adresu albo domyślnego).
  */
 export function statusView({ cfg, operators, focus, nowMs, log }) {
   const modules = { siri: !!cfg.instance.modules.siri, netex: !!cfg.instance.modules.netex };
@@ -475,20 +478,21 @@ export function statusView({ cfg, operators, focus, nowMs, log }) {
     operator: f.slug,
     ok: true,
     brand: { publisher: cfg.brand.name, official: !!cfg.brand.official, attribution: attribution(cfg.brand, f.profile) },
-    vehicles: { total: rawVehicleCount(f), inService: bound + unbound, ageSec: fs.snapshot_age_s === null ? null : Math.round(fs.snapshot_age_s) },
+    vehicles: { total: rawVehicleCount(f), in_service: bound + unbound, age_s: fs.snapshot_age_s === null ? null : Math.round(fs.snapshot_age_s) },
     matched: {
-      inService: bound + unbound,
+      in_service: bound + unbound,
       schedule: bound,
       live: 0,
       none: unbound,
-      poziomy: { 1: levels['1'] ?? 0, 2: levels['2'] ?? 0, 3: levels['3'] ?? 0 },
+      levels: { 1: levels['1'] ?? 0, 2: levels['2'] ?? 0, 3: levels['3'] ?? 0 },
     },
     schedule: {
       loaded: !!f.release,
       release: f.release?.name ?? null,
-      publisher: f.gtfs?.feedInfo?.feed_publisher_name ?? null,
+      feed_publisher_name: f.gtfs?.feedInfo?.feed_publisher_name ?? null,
       feed_version: f.release?.feedVersion ?? null,
-      valid: validRange(f),
+      feed_start_date: f.gtfs?.feedInfo?.feed_start_date || null,
+      feed_end_date: f.gtfs?.feedInfo?.feed_end_date || null,
       stops: f.gtfs?.stops.size ?? 0,
       routes: f.gtfs?.routes.size ?? 0,
       trips: f.gtfs?.trips.size ?? 0,
@@ -496,10 +500,10 @@ export function statusView({ cfg, operators, focus, nowMs, log }) {
       services_today: f.gtfs ? [...f.gtfs.servicesOn(fs.service_date)] : [],
       loaded_at: fs.release_loaded_at,
     },
-    dayTypeToday: fs.day_type,
-    releases: releasesIndex ? { wydan: releasesIndex.wydan ?? releasesIndex.wydania?.length ?? null, aktualne: releasesIndex.aktualne ?? null } : null,
-    siri: { wlaczone: modules.siri, profil: 'SIRI-Lite (CEN/TS 15531)', sciezki: [`/${f.slug}/siri/vehicle-monitoring`, `/${f.slug}/siri/stop-monitoring`], wlasnyStan: false },
-    netex: { wlaczone: modules.netex, profil: 'NeTEx (CEN/TS 16614), profil minimalny', sciezka: `/${f.slug}/netex.zip` },
+    day_type_today: fs.day_type,
+    releases: releasesIndex ? { count: releasesIndex.wydan ?? releasesIndex.wydania?.length ?? null, current: releasesIndex.aktualne ?? null } : null,
+    siri: { enabled: modules.siri, profile: 'SIRI-Lite (CEN/TS 15531)', paths: [`/${f.slug}/siri/vehicle-monitoring`, `/${f.slug}/siri/stop-monitoring`], own_state: false },
+    netex: { enabled: modules.netex, profile: 'NeTEx (CEN/TS 16614), profil minimalny', path: `/${f.slug}/netex.zip` },
   };
 }
 

@@ -21,17 +21,19 @@ export const RESERVED_SLUGS = new Set([
 
 /** Prawdziwe moduły: silnik RT, indeks wydania, archiwum wydań, rejestry. */
 export async function loadDeps() {
-  const [rt, schedule, releases, registers] = await Promise.all([
+  const [rt, schedule, releases, registers, upgrade] = await Promise.all([
     import('../rt/engine.mjs'),
     import('../rt/schedule.mjs'),
     import('../releases/store.mjs'),
     import('../registers/load.mjs'),
+    import('../rt/upgrade.mjs'),
   ]);
   return {
     createRtEngine: rt.createRtEngine,
     loadSchedule: schedule.loadSchedule,
     openReleases: releases.openReleases,
     loadRegisters: registers.loadRegisters,
+    upgradeRtData: upgrade.upgradeRtData,
   };
 }
 

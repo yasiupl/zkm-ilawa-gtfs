@@ -203,16 +203,16 @@ for (const mode of MODES) {
 
     test('v1/variants: kształt koordynatora, kursy z bieżącego wydania, zera dla wariantu bez kursów', async () => {
       const v = (await a.get(`/${SLUG}/v1/variants`)).json();
-      assert.deepEqual(Object.keys(v), ['operator', 'release', 'feed_version', 'lines', 'variants']);
+      assert.deepEqual(Object.keys(v), ['operator', 'release', 'feed_version', 'routes', 'variants']);
       assert.equal(v.release, a.inst.releaseName);
       assert.equal(v.feed_version, 'fv-test-1');
-      const l3 = v.lines.find((l) => l.line === '3');
-      assert.deepEqual(Object.keys(l3), ['line', 'route_id', 'name', 'color', 'text_color']);
-      const byId = new Map(v.variants.map((x) => [x.id, x]));
+      const l3 = v.routes.find((r) => r.route_id === 'L3');
+      assert.deepEqual(Object.keys(l3), ['route_id', 'route_short_name', 'route_long_name', 'route_color', 'route_text_color']);
+      const byId = new Map(v.variants.map((x) => [x.variant_id, x]));
       const v340 = byId.get('3_4_0');
-      assert.deepEqual(Object.keys(v340), ['id', 'line', 'variant_no', 'direction', 'destination', 'stops', 'basic', 'basic_note', 'trips']);
+      assert.deepEqual(Object.keys(v340), ['variant_id', 'route_id', 'route_short_name', 'variant_no', 'direction_id', 'trip_headsign', 'stop_ids', 'basic', 'basic_note', 'trips']);
       assert.equal(v340.variant_no, 4);
-      assert.equal(v340.direction, 0);
+      assert.equal(v340.direction_id, 0);
       assert.equal(v340.trips.R, 3);
       assert.equal(v340.trips.S, 1);
       assert.equal(v340.trips.N, 0);
@@ -220,19 +220,19 @@ for (const mode of MODES) {
       const v350 = byId.get('3_5_0');
       assert.equal(v350.trips.total, 0);
       assert.ok(Object.values(v350.trips).every((n) => n === 0));
-      assert.equal(v350.stops.filter((s) => s === '020-02').length, 2, '3_5_0: 020-02 dwa razy');
-      const only3 = (await a.get(`/${SLUG}/v1/variants?line=3`)).json();
-      assert.ok(only3.variants.length >= 2 && only3.variants.every((x) => x.line === '3'));
+      assert.equal(v350.stop_ids.filter((s) => s === '020-02').length, 2, '3_5_0: 020-02 dwa razy');
+      const only3 = (await a.get(`/${SLUG}/v1/variants?route_id=L3`)).json();
+      assert.ok(only3.variants.length >= 2 && only3.variants.every((x) => x.route_id === 'L3' && x.route_short_name === '3'));
     });
 
     test('v1/trip-register: numer przewoźnika wskazuje tylko kurs aktywny', async () => {
       const all = (await a.get(`/${SLUG}/v1/trip-register`)).json();
-      const replaced = all.trips.find((t) => t.key === REPLACED_KEY);
-      assert.equal(replaced.status, 'zastąpiony');
+      const replaced = all.trips.find((t) => t.trip_id === REPLACED_KEY);
+      assert.equal(replaced.status, 'replaced');
       assert.equal(replaced.successor, ACTIVE_KEY);
       const byNumber = (await a.get(`/${SLUG}/v1/trip-register?operator_trip_id=${ACTIVE_NUMBER}`)).json();
-      assert.deepEqual(byNumber.trips.map((t) => t.key), [ACTIVE_KEY]);
-      assert.equal(byNumber.trips[0].trip, `${SLUG}:${ACTIVE_KEY}`);
+      assert.deepEqual(byNumber.trips.map((t) => t.trip_id), [ACTIVE_KEY]);
+      assert.equal(byNumber.trips[0].status, 'active');
       const legacy = (await a.get(`/${SLUG}/v1/kursy?numer=${ACTIVE_NUMBER}`)).json();
       const rows = Object.values(legacy).find(Array.isArray);
       assert.deepEqual(rows.map((t) => t.klucz), [ACTIVE_KEY]);
@@ -274,26 +274,27 @@ for (const mode of MODES) {
       assert.ok(positioned.length >= 1, 'fikstura ma pojazdy w kanale');
       assert.equal(view.count, positioned.length);
       assert.equal(view.vehicles.length, positioned.length);
-      assert.equal(view.updated, vp.header.timestamp);
+      assert.equal(view.timestamp, vp.header.timestamp);
       for (const e of positioned) {
         const id = e.vehicle.vehicle?.id ?? e.id;
-        const v = view.vehicles.find((x) => x.id === id);
+        const v = view.vehicles.find((x) => x.vehicle_id === id);
         assert.ok(v, `pojazd ${id} w widoku`);
         const trip = e.vehicle.trip ?? {};
-        assert.equal(v.lat, e.vehicle.position.latitude);
-        assert.equal(v.lon, e.vehicle.position.longitude);
+        assert.equal(v.latitude, e.vehicle.position.latitude);
+        assert.equal(v.longitude, e.vehicle.position.longitude);
         assert.equal(v.trip_id, trip.trip_id ?? null);
         assert.equal(v.route_id, trip.route_id ?? null);
         assert.equal(v.direction_id, trip.direction_id ?? null);
-        assert.equal(v.start, trip.start_time ?? null);
+        assert.equal(v.start_time, trip.start_time ?? null);
         assert.equal(v.start_date, trip.start_date ?? null);
-        assert.equal(v.updated, e.vehicle.timestamp ?? null);
+        assert.equal(v.timestamp, e.vehicle.timestamp ?? null);
         assert.equal(v.delay, delays.get(id) ?? null);
         assert.equal(v.trip_source, trip.trip_id ? 'schedule' : null);
-        assert.equal(v.line, trip.route_id ? routes.get(trip.route_id)?.route_short_name ?? null : null);
-        assert.equal(v.headsign, trip.trip_id ? trips.get(trip.trip_id)?.trip_headsign ?? null : null);
-        assert.equal(v.end, trip.trip_id && ends.has(trip.trip_id) ? formatHms(ends.get(trip.trip_id)) : null);
-        assert.deepEqual(v.next_stop, e.vehicle.stop_id ? { id: e.vehicle.stop_id, name: stops.get(e.vehicle.stop_id)?.stop_name ?? null } : null);
+        assert.equal(v.route_short_name, trip.route_id ? routes.get(trip.route_id)?.route_short_name ?? null : null);
+        assert.equal(v.trip_headsign, trip.trip_id ? trips.get(trip.trip_id)?.trip_headsign ?? null : null);
+        assert.equal(v.end_time, trip.trip_id && ends.has(trip.trip_id) ? formatHms(ends.get(trip.trip_id)) : null);
+        assert.equal(v.stop_id, e.vehicle.stop_id ?? null);
+        assert.equal(v.stop_name, e.vehicle.stop_id ? stops.get(e.vehicle.stop_id)?.stop_name ?? null : null);
       }
     });
   });
@@ -307,8 +308,8 @@ test('v1/variants na wydaniu referencyjnym: 3_4_0 = R 11, S 6, N 3', { skip: !(R
   fs.symlinkSync(REF, path.join(releasesRoot, SLUG));
   const s = await startFixtureServer({ mode: 'stub', instance: { releasesRoot } });
   try {
-    const v = (await s.get(`/${SLUG}/v1/variants?line=3`)).json();
-    const v340 = v.variants.find((x) => x.id === '3_4_0');
+    const v = (await s.get(`/${SLUG}/v1/variants?route_id=L3`)).json();
+    const v340 = v.variants.find((x) => x.variant_id === '3_4_0');
     assert.deepEqual({ R: v340.trips.R, S: v340.trips.S, N: v340.trips.N, total: v340.trips.total }, { R: 11, S: 6, N: 3, total: 20 });
   } finally {
     await s.close();

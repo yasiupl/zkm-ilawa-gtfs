@@ -200,11 +200,12 @@ const journey = (variant, start, brigades, tasks, { bound = true, dayType = 'R',
   const [line, no, dir] = variant.split('_');
   const key = `Z1-${dayType}-${line}-${no.padStart(2, '0')}-${dir}-${start.replace(':', '')}`;
   return {
-    key: bound ? key : null, trip: bound ? `test-op:${key}` : null, line, variant, planned_start: `${start}:00`,
-    first_ms: 0, last_ms: 0, readings: 30, vehicles, brigades, tasks, levels: bound ? [2] : [],
+    trip_id: bound ? key : null, route_id: `L${line}`, route_short_name: line, variant_id: variant, start_time: `${start}:00`,
+    first_ms: 0, last_ms: 0, readings: 30, vehicle_ids: vehicles, block_ids: brigades, operator_trip_ids: tasks, levels: bound ? [2] : [],
+    reported_start_times: [`${start}:00`],
   };
 };
-const log = (date, dayType, journeys) => ({ v: 1, operator: 'test-op', service_date: date, day_type: dayType, closed: true, feed_version: '2026-09-01-fikstura-Z1', journeys });
+const log = (date, dayType, journeys) => ({ v: 2, operator: 'test-op', service_date: date, day_type: dayType, closed: true, feed_version: '2026-09-01-fikstura-Z1', journeys });
 write('observations/2026-12-01.json', `${JSON.stringify(log('2026-12-01', 'R', [
   journey('1_1_0', '06:00', ['1A'], ['101']),
   journey('1_1_0', '07:00', ['1A'], ['102']),

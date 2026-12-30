@@ -82,17 +82,16 @@ test('11.7: archiwum RT — wiersz na nowy odczyt, bez powtórzeń, poziom wiąz
   assert.ok(!fs.existsSync(path.join(dir, 'archive', `${D}.jsonl`)));
   assert.equal(engine.archiveFile(D), gz);
   const rows = readGz(gz);
-  const keys = rows.map((r) => `${r.vehicle}|${r.read_ms}`);
+  const keys = rows.map((r) => `${r.vehicle_id}|${r.timestamp}`);
   assert.equal(new Set(keys).size, rows.length, 'ten sam pojazd i czas odczytu — jeden wiersz');
-  assert.equal(rows.filter((r) => r.vehicle === '7').length, 37);
+  assert.equal(rows.filter((r) => r.vehicle_id === '7').length, 37);
   const schema = loadSchema('rt-archive.schema.json');
   for (const r of rows) assert.deepEqual(validate(schema, r), []);
-  const v7 = rows.find((r) => r.vehicle === '7');
+  const v7 = rows.find((r) => r.vehicle_id === '7');
   assert.equal(v7.level, 2);
-  assert.equal(v7.trip, `${SLUG}:Z1-R-1-01-0-0800`);
-  assert.ok(!Object.hasOwn(v7, 'pojazdy'), 'wiersz ma tylko angielskie nazwy');
-  assert.ok(rows.filter((r) => r.vehicle === '9').every((r) => r.level === null && r.trip === null && r.reason === 'no_match'));
-  const night = rows.filter((r) => r.vehicle === '4');
+  assert.deepEqual([v7.trip_id, v7.route_id, v7.route_short_name, v7.operator_trip_id, v7.block_id], ['Z1-R-1-01-0-0800', 'L1', '1', '600', '1A']);
+  assert.ok(rows.filter((r) => r.vehicle_id === '9').every((r) => r.level === null && r.trip_id === null && r.reason === 'no_match'));
+  const night = rows.filter((r) => r.vehicle_id === '4');
   assert.deepEqual(night.map((r) => [r.service_date, r.level, r.start_time]), [[D, 1, '24:30:00'], [D, 1, '24:30:00']]);
   assert.deepEqual(engine.archiveDays().map((d) => [d.date, d.closed]), [[D, true]]);
 });
@@ -105,16 +104,16 @@ test('11.7: dziennik obserwacji — wpis na wykonanie, zamknięty z dobą, zgodn
   assert.equal(log.closed, true);
   assert.equal(log.day_type, 'R');
   assert.equal(log.feed_version, '2026-12-01-test');
-  const byKey = Object.fromEntries(log.journeys.map((j) => [j.key ?? `${j.line}|${j.variant}|${j.planned_start}`, j]));
+  const byKey = Object.fromEntries(log.journeys.map((j) => [j.trip_id ?? `${j.route_short_name}|${j.variant_id}|${j.start_time}`, j]));
   assert.deepEqual(Object.keys(byKey).sort(), ['9|9_1_0|08:00:00', 'Z1-R-1-01-0-0800', 'Z1-R-1-01-0-2430']);
   const j = byKey['Z1-R-1-01-0-0800'];
-  assert.equal(j.trip, `${SLUG}:Z1-R-1-01-0-0800`);
-  assert.deepEqual([j.vehicles, j.tasks, j.brigades, j.levels, j.readings], [['7'], ['600'], ['1A'], [2], 37]);
-  assert.deepEqual(j.reported_starts, ['08:00:00']);
-  assert.deepEqual(byKey['Z1-R-1-01-0-2430'].reported_starts, ['24:30:00']);
-  assert.equal(byKey['Z1-R-1-01-0-2430'].planned_start, '24:30:00');
+  assert.equal(j.route_id, 'L1');
+  assert.deepEqual([j.vehicle_ids, j.operator_trip_ids, j.block_ids, j.levels, j.readings], [['7'], ['600'], ['1A'], [2], 37]);
+  assert.deepEqual(j.reported_start_times, ['08:00:00']);
+  assert.deepEqual(byKey['Z1-R-1-01-0-2430'].reported_start_times, ['24:30:00']);
+  assert.equal(byKey['Z1-R-1-01-0-2430'].start_time, '24:30:00');
   assert.deepEqual(byKey['Z1-R-1-01-0-2430'].levels, [1]);
-  assert.equal(byKey['9|9_1_0|08:00:00'].trip, null);
+  assert.equal(byKey['9|9_1_0|08:00:00'].trip_id, null);
   assert.deepEqual(byKey['9|9_1_0|08:00:00'].levels, []);
 });
 
@@ -127,24 +126,26 @@ test('dziennik obserwacji: przy poziomie 3 obok startu z wydania jest start poda
   engine.closeThrough(D);
   const log = JSON.parse(fs.readFileSync(path.join(dir, 'observations', `${D}.json`), 'utf8'));
   assert.deepEqual(validate(loadSchema('observation-log.schema.json'), log), []);
-  const j = log.journeys.find((x) => x.vehicles.includes('8'));
-  assert.deepEqual([j.levels, j.planned_start, j.reported_starts], [[3], '11:00:00', ['11:01:00']]);
-  assert.equal(j.trip, `${SLUG}:Z1-R-2-01-0-1100`);
+  const j = log.journeys.find((x) => x.vehicle_ids.includes('8'));
+  assert.deepEqual([j.levels, j.start_time, j.reported_start_times], [[3], '11:00:00', ['11:01:00']]);
+  assert.equal(j.trip_id, 'Z1-R-2-01-0-1100');
 });
 
 test('11.8: punktualność — przejazd przez słupek, mediana i udział punktualnych; zestawienie zakresu', () => {
   const dir = tmp('punct');
   const engine = runLive(dir, scenario());
   const day = engine.history.day(D);
-  assert.equal(day.razem.obserwacji, 3); // 7: 001-01, 002-01; 4: 002-01
-  assert.deepEqual(Object.keys(day.linie), ['1']);
+  assert.equal(day.total.observations, 3); // 7: 001-01, 002-01; 4: 002-01
+  assert.deepEqual(Object.keys(day.routes), ['L1']);
   assert.equal(day.closed, true);
-  assert.equal(day.razem.punktualnosc, 100);
+  assert.equal(day.total.punctual_percent, 100);
   const file = JSON.parse(fs.readFileSync(path.join(dir, 'punctuality', `${D}.json`), 'utf8'));
   assert.deepEqual(file, day);
   const sum = engine.history.summary(D, D);
-  assert.equal(sum.obserwacji, 3);
-  assert.equal(sum.linie['1'].mediana, day.linie['1'].mediana);
+  assert.equal(sum.observations, 3);
+  assert.equal(sum.routes.L1.median, day.routes.L1.median);
+  assert.deepEqual(engine.history.summary(D, D, { routeId: 'L1' }).total, day.routes.L1);
+  assert.equal(engine.history.summary(D, D, { routeId: 'L9' }).observations, 0);
   assert.deepEqual(engine.history.days().days, [D]);
   assert.equal(engine.history.journeys(D).journeys.length, 3);
 });
@@ -237,8 +238,8 @@ test('odtworzenie doby nie dotyka plików innej doby w tym samym katalogu (dwa o
   fs.mkdirSync(path.join(out, 'observations'), { recursive: true });
   const foreignRows = path.join(out, 'archive', `${prev}.jsonl`);
   const foreignLog = path.join(out, 'observations', `${prev}.json`);
-  fs.writeFileSync(foreignRows, `${JSON.stringify({ v: 1, service_date: prev, vehicle: '1', read_ms: at(`${prev} 22:00`) })}\n`);
-  fs.writeFileSync(foreignLog, `${JSON.stringify({ v: 1, service_date: prev, closed: false, journeys: [] })}\n`);
+  fs.writeFileSync(foreignRows, `${JSON.stringify({ v: 2, service_date: prev, vehicle_id: '1', timestamp: at(`${prev} 22:00`) / 1000 })}\n`);
+  fs.writeFileSync(foreignLog, `${JSON.stringify({ v: 2, service_date: prev, closed: false, journeys: [] })}\n`);
   const before = [fs.readFileSync(foreignRows), fs.readFileSync(foreignLog)];
   const raw = writeRaw(tmp('raw-shared'), scenario());
   await replayDay({ profile, raw, day: D, outRtDir: out, schedule, tripRegister: tripRegister(), carrierCalendar: null, adapter: testAdapter });

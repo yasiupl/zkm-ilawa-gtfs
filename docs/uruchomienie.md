@@ -80,6 +80,14 @@ Cztery klasy w czterech katalogach (`SPEC.md` 10.4, 13.2), w każdym podkatalog 
   `surowe-zywe`, `surowe-rozklad/{dni,tresci}` i pola `t`, `zrodlo`, `url`/`sciezka`, `sha`, `tresc`,
   `bezZmian`). zkm-ilawa-gtfs czyta archiwum od 8.12 bez konwersji; stary czytnik czyta nowe pliki
   (warunek odwrotu). Jedyna zmiana reguły: plik doby strumienia jest samowystarczalny.
+- **Zmiana nazw pól w archiwum RT (v1 → v2).** Serwer przy starcie sam przelicza doby zapisane
+  w poprzednim kształcie: archiwum, dziennik obserwacji i punktualność. Trwa to kilka sekund na dwa
+  tygodnie danych. Zmieniają się nazwy, nie treść; oryginały zostają w `rt/<slug>/*-v1/`.
+  - Po wdrożeniu: wyczyścić w Cloudflare `/gtfs-rt/archive/*` (doby zamknięte mają `immutable`)
+    i uruchomić `nocne --skip-fetch`, bo `stops.geojson` i `routes.geojson` zapisuje budowa.
+  - Odwrót: starsza wersja nie czyta nowego kształtu. Przed jej uruchomieniem skopiować pliki
+    z `archive-v1/`, `observations-v1/` i `punctuality-v1/` na miejsce. Doby zapisane już
+    w nowym kształcie odtwarza `odtworz`.
 - **Archiwum RT** nie ma w kopii, bo odtwarza je `odtworz` z klasy A (`SPEC.md` 10.3, krok 13).
 
 ## 4. Konfiguracja instancji 14-200.pl

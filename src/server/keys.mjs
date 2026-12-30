@@ -1,13 +1,12 @@
 // Angielskie nazwy pól w odpowiedziach (9.2, N17).
 //
-// Pliki na dysku (indeks wydań, zestawienia dób) mają polskie nazwy i zostają w swoim
-// kształcie: czytają je też zadanie nocne i odtwarzanie. Nazwy zamieniamy przy wydawaniu
-// odpowiedzi; polskich odpowiedź nie zawiera. Własny kształt mają tylko ścieżki wycofywane (9.4).
+// Zasada nazw: jedna rzecz ma jedną nazwę, tę z GTFS (potem GTFS-RT, potem TIDES); własną tylko
+// wtedy, gdy żaden z nich jej nie ma. Indeks wydań i raport uzgadniacza mają na dysku nazwy
+// wewnętrzne (czytają je też zadanie nocne i odtwarzanie), więc zamieniamy je przy wydawaniu
+// odpowiedzi. Dawny kształt mają tylko ścieżki wycofywane (9.4).
+import { compactDate } from '../lib/time.mjs';
 
 const isObject = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
-
-/** Ten sam słownik dla każdej wartości obiektu, którego klucze są danymi (linia, godzina, słupek). */
-const eachValue = (names) => (o) => (isObject(o) ? Object.fromEntries(Object.entries(o).map(([k, v]) => [k, english(v, names)])) : o);
 
 const target = (rule) => (Array.isArray(rule) ? rule : [rule, null]);
 const convert = (value, inner) => (typeof inner === 'function' ? inner(value) : inner ? english(value, inner) : value);
@@ -29,8 +28,23 @@ export function english(value, names) {
   return out;
 }
 
+/** Stan wpisu w rejestrze kursów → wartość w odpowiedzi. */
+export const REGISTER_STATUS = { aktywny: 'active', 'zastąpiony': 'replaced' };
+
 /** Opis indeksu w odpowiedzi: ten z pliku na dysku wymienia nazwy pól z pliku. */
 export const RELEASES_DESCRIPTION = 'Archiwum wydań GTFS: co i kiedy opublikowaliśmy. Nazwa wydania to początek ważności rozkładu i skrót treści paczki. Pole "current" wskazuje bieżące wydanie, "url" podaje adres paczki. Wydania nie są usuwane ani nadpisywane.';
+
+/** Manifest wydania; pierwsza implementacja zapisywała go polskimi nazwami. */
+const MANIFEST = {
+  valid_from: ['feed_start_date', compactDate],
+  valid_to: ['feed_end_date', compactDate],
+  waznyOd: ['feed_start_date', compactDate],
+  pobrano: 'fetched_at',
+  kursow: 'trips',
+  rejestrPrzystankow: 'stop_register',
+  rejestrKursow: 'trip_register',
+  zArchiwum: 'from_archive',
+};
 
 /** `gtfs/releases.json` */
 export const RELEASES = {
@@ -38,20 +52,13 @@ export const RELEASES = {
   aktualne: 'current',
   wydan: 'count',
   wydania: ['releases', {
-    wersja: 'version',
+    wersja: 'release',
     plik: 'file',
     bajtow: 'bytes',
     skrotTresci: 'content_hash',
     opublikowane: 'published_at',
     liczby: ['counts', { przystankow: 'stops', linii: 'routes', kursow: 'trips', odjazdow: 'stop_times', uslug: 'services', ksztaltow: 'shapes' }],
-    manifest: ['manifest', {
-      waznyOd: 'valid_from',
-      pobrano: 'fetched_at',
-      kursow: 'trips',
-      rejestrPrzystankow: 'stop_register',
-      rejestrKursow: 'trip_register',
-      zArchiwum: 'from_archive',
-    }],
+    manifest: ['manifest', MANIFEST],
     bramka: ['gate', {
       publikuj: 'publish',
       bledow: 'errors',
@@ -62,70 +69,90 @@ export const RELEASES = {
   }],
 };
 
-/** `gtfs-rt/archive` — obok listy `days[]`, która jest po angielsku od początku. */
-export const ARCHIVE = {
-  wlaczone: 'enabled',
-  dni: 'dates',
-  od: 'from',
-  do: 'to',
-  bajtow: 'bytes',
-  zapisanychWTymUruchomieniu: 'written_this_run',
-  blad: 'error',
+const stringList = (v) => Array.isArray(v) && v.every((x) => typeof x === 'string');
+/** Lista napisów to identyfikatory, liczba i lista obiektów to co innego — zostają. */
+const ids = (name, own) => (v) => (stringList(v) ? name : own);
+
+/** Nazwy wewnętrzne raportów diagnostycznych → nazwy w odpowiedzi; na każdym poziomie raportu. */
+const REPORT_NAMES = {
+  line: 'route_short_name',
+  trips_by_line: 'trips_by_route',
+  by_line: 'by_route',
+  variant: 'variant_id',
+  key: 'trip_id',
+  trip: 'trip_id',
+  old_key: 'old_trip_id',
+  new_key: 'new_trip_id',
+  bound: 'bound_trip_id',
+  bound_keys: 'bound_trip_ids',
+  trips: ids('trip_ids', 'trips'),
+  keys: ids('trip_ids', 'trips'),
+  stop: 'stop_id',
+  stopId: 'stop_id',
+  stops: ids('stop_ids', 'stops'),
+  direction: 'direction_id',
+  expected_direction: 'expected_direction_id',
+  dayType: 'day_type',
+  planned_start: 'start_time',
+  brigades: 'block_ids',
+  tasks: 'operator_trip_ids',
+  vehicles: ids('vehicle_ids', 'vehicles'),
+  offByOne: 'off_by_one',
+  onTwin: 'on_twin',
+  blockId: 'element_id',
+  journeys_without_key: 'journeys_without_trip_id',
+  keys_observed: 'trips_observed',
+  keys_in_register: 'trips_in_register',
+  keys_outside_register: 'trips_outside_register',
+  without_key: 'without_trip_id',
+  departures_without_key: 'departures_without_trip_id',
+  nearest_register_keys: 'nearest_in_register',
+  several_brigades: 'several_block_ids',
+  several_tasks: 'several_operator_trip_ids',
+  several_vehicles: 'several_vehicle_ids',
+  task_on_several_keys: 'operator_trip_id_on_several_trips',
+  line_names_with_unknown_places: 'route_names_with_unknown_places',
+  // licznik propozycji według pewności
+  wysoka: 'high',
+  niska: 'low',
+  'tylko-człowiek': 'human_only',
+  informacja: 'information',
 };
 
-/** `v1/history/days` */
-export const HISTORY_DAYS = {
-  dni: 'day_count',
-  od: 'from',
-  do: 'to',
-  zapisanychObserwacji: 'observations_written',
-  pominietych: 'duplicates_skipped',
-  dniSurowych: 'raw_days',
-  blad: 'error',
-};
-
-/** Statystyki punktualności: czasy w sekundach, `punctual_percent` w procentach. */
-const STATS = { obserwacji: 'observations', mediana: 'median', srednia: 'mean', punktualnosc: 'punctual_percent' };
-
-/** `v1/history/days/<data>` */
-export const HISTORY_DAY = {
-  dzien: 'service_date',
-  zbudowano: 'built_at',
-  zakres: ['range', { od: 'from', do: 'to' }],
-  razem: ['total', STATS],
-  pojazdow: 'vehicles',
-  kursow: 'trips',
-  linie: ['lines', eachValue(STATS)],
-  godziny: ['hours', eachValue(STATS)],
-  przystanki: ['stops', eachValue(STATS)],
-};
-
-/** `v1/history/summary` */
-export const HISTORY_SUMMARY = {
-  od: 'from',
-  do: 'to',
-  dni: 'day_count',
-  obserwacji: 'observations',
-  linie: ['lines', eachValue(STATS)],
-  dniSzczegolowo: ['days', { dzien: 'service_date', ...STATS }],
-  razem: ['total', STATS],
-};
-
-const MODULE = { wlaczone: 'enabled', profil: 'profile', sciezki: 'paths', sciezka: 'path', wlasnyStan: 'own_state' };
-
-/** `/status`: nazwy do zamiany są tylko wewnątrz czterech bloków. */
-export function statusKeys(status) {
-  const out = { ...status };
-  for (const [block, names] of [['matched', { poziomy: 'levels' }], ['releases', { wydan: 'count', aktualne: 'current' }], ['siri', MODULE], ['netex', MODULE]]) {
-    if (Object.hasOwn(out, block)) out[block] = english(out[block], names);
+function reportNames(value) {
+  if (Array.isArray(value)) return value.map(reportNames);
+  if (!isObject(value)) return value;
+  const out = {};
+  for (const [key, v] of Object.entries(value)) {
+    const rule = Object.hasOwn(REPORT_NAMES, key) ? REPORT_NAMES[key] : key;
+    out[typeof rule === 'function' ? rule(v) : rule] = key === 'status' && Object.hasOwn(REGISTER_STATUS, v) ? REGISTER_STATUS[v] : reportNames(v);
   }
   return out;
 }
 
-/** `reports/reconciliation.json`: licznik propozycji według pewności. */
+const renameField = (list, from, to) => list?.map(({ [from]: v, ...rest }) => (v === undefined ? rest : { [to]: v, ...rest }));
+const section = (sections, from, to) => Object.fromEntries(Object.entries(sections)
+  .map(([k, s]) => [k, Array.isArray(s?.examples) ? { ...s, examples: renameField(s.examples, from, to) } : s]));
+
+/** `reports/reconciliation.json` */
 export function reconciliationKeys(report) {
-  const stats = report?.trips?.stats;
-  if (!stats?.proposals) return report;
-  const proposals = english(stats.proposals, { wysoka: 'high', niska: 'low', 'tylko-człowiek': 'human_only', informacja: 'information' });
-  return { ...report, trips: { ...report.trips, stats: { ...stats, proposals } } };
+  const { lines, stops, ...rest } = report;
+  return {
+    ...reportNames(rest),
+    ...(stops ? { stops: section(reportNames(stops), 'name', 'stop_name') } : {}),
+    ...(lines ? { routes: section(reportNames(lines), 'name', 'route_long_name') } : {}),
+  };
+}
+
+const FILE_DIFF = { identyczny: 'identical', zmieniony: 'changed', nowy: 'added', brak: 'removed' };
+
+/** `reports/build.json` — liczby pakietu NeTEx zostają w nazwach NeTEx. */
+export function buildReportKeys(report) {
+  const { valid, manifest, derived, ...rest } = report;
+  const out = reportNames(rest);
+  if (valid) Object.assign(out, { feed_start_date: compactDate(valid.from), feed_end_date: compactDate(valid.to) });
+  if (manifest) out.manifest = english(manifest, MANIFEST);
+  if (out.diff?.files) out.diff.files = Object.fromEntries(Object.entries(out.diff.files).map(([k, v]) => [k, FILE_DIFF[v] ?? v]));
+  if (derived) out.derived = derived;
+  return out;
 }

@@ -33,19 +33,6 @@ const HELP = {
 const HISTORY_SCAN_TTL_MS = 60000;
 const punctualityCache = new Map(); // slug → {atMs, value}
 
-/** Udział punktualnych przejazdów z `punctuality.json` doby — kilka znanych nazw pola (pytanie w `.praca`). */
-function ratioOf(v) {
-  if (!v || typeof v !== 'object') return null;
-  for (const k of ['punctual_ratio', 'ratio', 'punctuality_ratio']) {
-    for (const where of [v, v.razem, v.summary, v.total]) {
-      if (Number.isFinite(where?.[k])) return where[k];
-    }
-  }
-  // Kształt dotychczasowy: `razem.punktualnosc` w procentach.
-  if (Number.isFinite(v.razem?.punktualnosc)) return v.razem.punktualnosc / 100;
-  return null;
-}
-
 /** Ostatnia zamknięta doba z plikiem punktualności (zadanie nocne) — katalog przeglądany najwyżej raz na minutę. */
 function lastPunctuality(op, nowMs, log) {
   const hit = punctualityCache.get(op.slug);
@@ -58,7 +45,7 @@ function lastPunctuality(op, nowMs, log) {
     for (const d of days) {
       const file = path.join(dir, d, 'punctuality.json');
       if (!fs.existsSync(file)) continue;
-      value = ratioOf(JSON.parse(fs.readFileSync(file, 'utf8')));
+      value = JSON.parse(fs.readFileSync(file, 'utf8'))?.total?.punctual_ratio ?? null;
       break;
     }
   } catch (e) {

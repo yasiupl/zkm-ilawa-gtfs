@@ -1,5 +1,5 @@
 {
-  "v": 1,
+  "v": 2,
   "operator": "test-op",
   "service_date": "2026-12-01",
   "day_type": "R",
@@ -7,155 +7,176 @@
   "feed_version": "2026-09-01-fikstura-Z1",
   "journeys": [
     {
-      "key": "Z1-R-1-01-0-0600",
-      "trip": "test-op:Z1-R-1-01-0-0600",
-      "line": "1",
-      "variant": "1_1_0",
-      "planned_start": "06:00:00",
+      "trip_id": "Z1-R-1-01-0-0600",
+      "route_id": "L1",
+      "route_short_name": "1",
+      "variant_id": "1_1_0",
+      "start_time": "06:00:00",
       "first_ms": 0,
       "last_ms": 0,
       "readings": 30,
-      "vehicles": [
+      "vehicle_ids": [
         "15"
       ],
-      "brigades": [
+      "block_ids": [
         "1A"
       ],
-      "tasks": [
+      "operator_trip_ids": [
         "101"
       ],
       "levels": [
         2
+      ],
+      "reported_start_times": [
+        "06:00:00"
       ]
     },
     {
-      "key": "Z1-R-1-01-0-0700",
-      "trip": "test-op:Z1-R-1-01-0-0700",
-      "line": "1",
-      "variant": "1_1_0",
-      "planned_start": "07:00:00",
+      "trip_id": "Z1-R-1-01-0-0700",
+      "route_id": "L1",
+      "route_short_name": "1",
+      "variant_id": "1_1_0",
+      "start_time": "07:00:00",
       "first_ms": 0,
       "last_ms": 0,
       "readings": 30,
-      "vehicles": [
+      "vehicle_ids": [
         "15"
       ],
-      "brigades": [
+      "block_ids": [
         "1A"
       ],
-      "tasks": [
+      "operator_trip_ids": [
         "102"
       ],
       "levels": [
         2
+      ],
+      "reported_start_times": [
+        "07:00:00"
       ]
     },
     {
-      "key": "Z1-R-1-01-0-0800",
-      "trip": "test-op:Z1-R-1-01-0-0800",
-      "line": "1",
-      "variant": "1_1_0",
-      "planned_start": "08:00:00",
+      "trip_id": "Z1-R-1-01-0-0800",
+      "route_id": "L1",
+      "route_short_name": "1",
+      "variant_id": "1_1_0",
+      "start_time": "08:00:00",
       "first_ms": 0,
       "last_ms": 0,
       "readings": 30,
-      "vehicles": [
+      "vehicle_ids": [
         "15"
       ],
-      "brigades": [
+      "block_ids": [
         "2B"
       ],
-      "tasks": [
+      "operator_trip_ids": [
         "103"
       ],
       "levels": [
         2
+      ],
+      "reported_start_times": [
+        "08:00:00"
       ]
     },
     {
-      "key": null,
-      "trip": null,
-      "line": "1",
-      "variant": "1_1_0",
-      "planned_start": "09:01:00",
+      "trip_id": null,
+      "route_id": "L1",
+      "route_short_name": "1",
+      "variant_id": "1_1_0",
+      "start_time": "09:01:00",
       "first_ms": 0,
       "last_ms": 0,
       "readings": 30,
-      "vehicles": [
+      "vehicle_ids": [
         "15"
       ],
-      "brigades": [
+      "block_ids": [
         "4D"
       ],
-      "tasks": [
+      "operator_trip_ids": [
         "104"
       ],
-      "levels": []
+      "levels": [],
+      "reported_start_times": [
+        "09:01:00"
+      ]
     },
     {
-      "key": "Z1-R-1-01-1-0630",
-      "trip": "test-op:Z1-R-1-01-1-0630",
-      "line": "1",
-      "variant": "1_1_1",
-      "planned_start": "06:30:00",
+      "trip_id": "Z1-R-1-01-1-0630",
+      "route_id": "L1",
+      "route_short_name": "1",
+      "variant_id": "1_1_1",
+      "start_time": "06:30:00",
       "first_ms": 0,
       "last_ms": 0,
       "readings": 30,
-      "vehicles": [
+      "vehicle_ids": [
         "15"
       ],
-      "brigades": [
+      "block_ids": [
         "1A"
       ],
-      "tasks": [
+      "operator_trip_ids": [
         "201"
       ],
       "levels": [
         2
+      ],
+      "reported_start_times": [
+        "06:30:00"
       ]
     },
     {
-      "key": "Z1-R-1-01-1-0830",
-      "trip": "test-op:Z1-R-1-01-1-0830",
-      "line": "1",
-      "variant": "1_1_1",
-      "planned_start": "08:30:00",
+      "trip_id": "Z1-R-1-01-1-0830",
+      "route_id": "L1",
+      "route_short_name": "1",
+      "variant_id": "1_1_1",
+      "start_time": "08:30:00",
       "first_ms": 0,
       "last_ms": 0,
       "readings": 30,
-      "vehicles": [
+      "vehicle_ids": [
         "15"
       ],
-      "brigades": [
+      "block_ids": [
         "1A"
       ],
-      "tasks": [
+      "operator_trip_ids": [
         "202"
       ],
       "levels": [
         2
+      ],
+      "reported_start_times": [
+        "08:30:00"
       ]
     },
     {
-      "key": "Z1-R-2-01-0-0615",
-      "trip": "test-op:Z1-R-2-01-0-0615",
-      "line": "2",
-      "variant": "2_1_0",
-      "planned_start": "06:15:00",
+      "trip_id": "Z1-R-2-01-0-0615",
+      "route_id": "L2",
+      "route_short_name": "2",
+      "variant_id": "2_1_0",
+      "start_time": "06:15:00",
       "first_ms": 0,
       "last_ms": 0,
       "readings": 30,
-      "vehicles": [
+      "vehicle_ids": [
         "15"
       ],
-      "brigades": [
+      "block_ids": [
         "3C"
       ],
-      "tasks": [
+      "operator_trip_ids": [
         "301"
       ],
       "levels": [
         2
+      ],
+      "reported_start_times": [
+        "06:15:00"
       ]
     }
   ]

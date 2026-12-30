@@ -32,7 +32,7 @@ const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
  * @param {object} p
  * @param {object} p.cfg      wynik `loadInstance`
  * @param {string} p.slug
- * @param {object} p.deps     { createRtEngine, loadSchedule, openReleases, loadRegisters }
+ * @param {object} p.deps     { createRtEngine, loadSchedule, openReleases, loadRegisters, upgradeRtData? }
  * @param {object} p.log
  * @param {{now: () => number}} p.clock
  */
@@ -40,8 +40,14 @@ export async function createOperator({ cfg, slug, deps, log, clock }) {
   const profile = cfg.operators.get(slug);
   const dirs = operatorDirs(cfg, slug);
   const registry = new Registry();
-  const engine = await deps.createRtEngine({ profile, rtDir: dirs.rt, log, registry });
   const releases = await deps.openReleases(dirs.releases);
+  // Przed silnikiem: silnik przy starcie czyta otwarte doby i dzienniki już w bieżącym kształcie.
+  if (deps.upgradeRtData) {
+    const startedMs = Date.now();
+    const done = deps.upgradeRtData({ profile, rtDir: dirs.rt, releases, loadSchedule: deps.loadSchedule, log });
+    if (Object.values(done).some(Boolean)) log.info('dane RT przeliczone na bieżący kształt', { ...done, ms: Date.now() - startedMs });
+  }
+  const engine = await deps.createRtEngine({ profile, rtDir: dirs.rt, log, registry });
   const files = {
     snapshot: path.join(dirs.raw, SNAPSHOT_FILE),
     releasesIndex: path.join(dirs.releases, 'releases.json'),

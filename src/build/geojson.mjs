@@ -1,17 +1,16 @@
 // GeoJSON (RFC 7946): `stops.geojson` — słupki, `routes.geojson` — przebiegi wariantów (SPEC 9.1).
 //
 // Wyprowadzone z paczki GTFS tej samej budowy (rdzeń) i z rejestru przebiegów, z którego
-// pochodzi `shapes.txt`. Każdy słupek jest osobnym punktem (zasada 12). Właściwości obejmują
-// pola dotychczasowych odpowiedzi (`id`, `name`, `lines`, `directions`; `line`, `color`,
-// `headsigns`, `variants`, `trips`), żeby dotychczasowi odbiorcy działali bez zmian.
+// pochodzi `shapes.txt`. Każdy słupek jest osobnym punktem (zasada 12). Właściwości mają
+// nazwy i wartości z GTFS (`stop_name`, `route_short_name`, `route_color` bez `#`); listy są
+// w liczbie mnogiej (`route_ids`, `trip_headsigns`).
 //
-// Plik jest odtwarzalny co do bajtu (10.2): stała kolejność, znacznik publikacji = dzień
+// Plik jest odtwarzalny co do bajtu (10.2): stała kolejność, znacznik = początek
 // ważności rozkładu, żadnego czasu budowy.
 import { parseCsv } from '../lib/csv.mjs';
 import { naturalCompare } from './gtfs.mjs';
 
 const byCodeUnits = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
-const isoDate = (yyyymmdd) => `${yyyymmdd.slice(0, 4)}-${yyyymmdd.slice(4, 6)}-${yyyymmdd.slice(6, 8)}`;
 
 function read(files) {
   const get = (name) => {
@@ -32,42 +31,46 @@ function read(files) {
 /** @returns {{stops: object, routes: object}} dwa obiekty FeatureCollection */
 export function buildGeojson({ files, registers = null }) {
   const g = read(files);
-  const meta = { feed_version: g.info.feed_version ?? null, published: g.info.feed_start_date ? isoDate(g.info.feed_start_date) : null };
+  const meta = { feed_version: g.info.feed_version ?? null, feed_start_date: g.info.feed_start_date || null };
   const routeById = new Map(g.routes.map((r) => [r.route_id, r]));
   const tripById = new Map(g.trips.map((t) => [t.trip_id, t]));
 
   // --- słupki: linie i kierunki z odjazdów (bez przyjazdu na kraniec — z niego nikt nie odjeżdża)
-  const linesAt = new Map();
-  const dirsAt = new Map();
+  const routesAt = new Map();
+  const headsignsAt = new Map();
   for (const st of g.stopTimes) {
     if (st.pickup_type === '1') continue;
     const t = tripById.get(st.trip_id);
     if (!t) continue;
-    const line = routeById.get(t.route_id)?.route_short_name ?? t.route_id;
-    if (!linesAt.has(st.stop_id)) { linesAt.set(st.stop_id, new Set()); dirsAt.set(st.stop_id, new Set()); }
-    linesAt.get(st.stop_id).add(line);
-    if (t.trip_headsign) dirsAt.get(st.stop_id).add(t.trip_headsign);
+    if (!routesAt.has(st.stop_id)) { routesAt.set(st.stop_id, new Set()); headsignsAt.set(st.stop_id, new Set()); }
+    routesAt.get(st.stop_id).add(t.route_id);
+    if (t.trip_headsign) headsignsAt.get(st.stop_id).add(t.trip_headsign);
   }
+  const shortName = (routeId) => routeById.get(routeId)?.route_short_name ?? routeId;
+  const routeOrder = (a, b) => naturalCompare(shortName(a), shortName(b)) || byCodeUnits(a, b);
   const regStops = registers?.stops ?? new Map();
   const stops = {
     type: 'FeatureCollection',
-    properties: { ...meta, operator: g.agency.agency_name ?? null },
-    features: [...g.stops].sort((a, b) => byCodeUnits(a.stop_id, b.stop_id)).map((s) => ({
-      type: 'Feature',
-      id: s.stop_id,
-      geometry: { type: 'Point', coordinates: [Number(s.stop_lon), Number(s.stop_lat)] },
-      properties: {
+    properties: { ...meta, agency_name: g.agency.agency_name ?? null },
+    features: [...g.stops].sort((a, b) => byCodeUnits(a.stop_id, b.stop_id)).map((s) => {
+      const routeIds = [...(routesAt.get(s.stop_id) ?? [])].sort(routeOrder);
+      return {
+        type: 'Feature',
         id: s.stop_id,
-        stop_id: s.stop_id,
-        stop_code: s.stop_code,
-        name: s.stop_name,
-        lines: [...(linesAt.get(s.stop_id) ?? [])].sort(naturalCompare),
-        directions: [...(dirsAt.get(s.stop_id) ?? [])].sort(byCodeUnits),
-        terminus_only: !linesAt.has(s.stop_id),
-        disputed: regStops.get(s.stop_id)?.status === 'sporny',
-        operator: g.agency.agency_name ?? null,
-      },
-    })),
+        geometry: { type: 'Point', coordinates: [Number(s.stop_lon), Number(s.stop_lat)] },
+        properties: {
+          stop_id: s.stop_id,
+          stop_code: s.stop_code,
+          stop_name: s.stop_name,
+          route_ids: routeIds,
+          route_short_names: routeIds.map(shortName),
+          trip_headsigns: [...(headsignsAt.get(s.stop_id) ?? [])].sort(byCodeUnits),
+          terminus_only: !routeIds.length,
+          disputed: regStops.get(s.stop_id)?.status === 'sporny',
+          agency_name: g.agency.agency_name ?? null,
+        },
+      };
+    }),
   };
 
   // --- przebiegi wariantów: jeden obiekt na przebieg z shapes.txt
@@ -103,14 +106,14 @@ export function buildGeojson({ files, registers = null }) {
         geometry: { type: 'LineString', coordinates: points.get(shapeId).sort((x, y) => x[0] - y[0]).map(([, lon, lat]) => [lon, lat]) },
         properties: {
           route_id: u.routeId,
-          line: r.route_short_name ?? null,
-          name: r.route_long_name || null,
-          color: r.route_color ? `#${r.route_color}` : null,
-          variant: reg?.variant ?? null,
+          route_short_name: r.route_short_name ?? null,
+          route_long_name: r.route_long_name || null,
+          route_color: r.route_color || null,
+          variant_id: reg?.variant ?? null,
           direction_id: Number(u.direction),
           basic: variant ? variant.basic : null,
           shape_id: shapeId,
-          headsigns: [...u.headsigns].sort(byCodeUnits),
+          trip_headsigns: [...u.headsigns].sort(byCodeUnits),
           variants: 1,
           trips: u.trips,
           geometry_source: reg?.source ?? null,

@@ -25,8 +25,8 @@ import { forbidNetwork } from '../lib/nonet.mjs';
 import { Registry } from '../lib/metrics.mjs';
 import { addDays, isoLocal, localToEpochMs } from '../lib/time.mjs';
 import { loadRegisters } from '../registers/load.mjs';
-import { openReleases } from '../releases/store.mjs';
-import { parseArchive } from '../rt/archive.mjs';
+import { openReleases, releaseForDay } from '../releases/store.mjs';
+import { currentRows, parseArchive } from '../rt/archive.mjs';
 import { CLOSE_GRACE_MS, createRtEngine, serviceDayEndMs, snapshotClockMs } from '../rt/engine.mjs';
 import { dayTypeFor } from '../rt/bind.mjs';
 import { loadSchedule } from '../rt/schedule.mjs';
@@ -66,12 +66,6 @@ export function parseArgs(args) {
 /** Okno migawek doby `day`: [północ − zapas, koniec doby obsługi + zapas silnika). */
 export function replayWindow(day, profile) {
   return { fromMs: localToEpochMs(day, 0, profile.tz) - WARMUP_MS, toMs: serviceDayEndMs(day, profile) + CLOSE_GRACE_MS };
-}
-
-/** Wydanie obowiązujące w dobie: ostatnie opublikowane przed końcem doby obsługi (jak zadanie nocne). */
-export function releaseForDay(index, day, profile) {
-  const end = serviceDayEndMs(day, profile);
-  return (index?.wydania ?? []).filter((w) => Date.parse(w.opublikowane) < end).at(-1) ?? null;
 }
 
 /**
@@ -150,7 +144,7 @@ export async function replayDay({ profile, raw, day, outRtDir, schedule, tripReg
   for (const name of [`${day}.jsonl.gz`, `${day}.jsonl`]) {
     const f = path.join(archiveDir, name);
     if (!fs.existsSync(f)) continue;
-    rows.push(...parseArchive(fs.readFileSync(f), { gz: name.endsWith('.gz') }));
+    rows.push(...currentRows(parseArchive(fs.readFileSync(f), { gz: name.endsWith('.gz') }), name));
     break;
   }
   const levels = new Map();
@@ -161,8 +155,8 @@ export async function replayDay({ profile, raw, day, outRtDir, schedule, tripReg
   for (const r of rows) {
     count(levels, r.level === null ? 'none' : String(r.level));
     count(reasons, r.reason);
-    vehicles.add(r.vehicle);
-    if (r.level === null) unboundVehicles.add(r.vehicle);
+    vehicles.add(r.vehicle_id);
+    if (r.level === null) unboundVehicles.add(r.vehicle_id);
     rawBytes += Buffer.byteLength(JSON.stringify(r)) + 1;
   }
   const log2 = engine.history.journeys(day);
@@ -170,19 +164,19 @@ export async function replayDay({ profile, raw, day, outRtDir, schedule, tripReg
   const byLevel = new Map();
   const keysByType = new Map();
   for (const j of journeys) {
-    if (!j.key) {
+    if (!j.trip_id) {
       count(byLevel, 'none');
       continue;
     }
     count(byLevel, String(Math.min(...j.levels)));
-    count(keysByType, j.key.split('-')[1]);
+    count(keysByType, j.trip_id.split('-')[1]);
   }
   const releaseByType = new Map();
   for (const t of schedule.trips.values()) if (t.key) count(releaseByType, t.key.dayType);
   const reasonsOf = new Map();
   for (const r of rows) {
-    if (r.level !== null || !r.planned_start) continue;
-    const k = `${r.line ?? ''}|${r.variant ?? ''}|${r.planned_start}`;
+    if (r.level !== null || !r.reported_start_time) continue;
+    const k = `${r.route_short_name ?? ''}|${r.variant_id ?? ''}|${r.reported_start_time}`;
     if (!reasonsOf.has(k)) reasonsOf.set(k, new Map());
     count(reasonsOf.get(k), r.reason);
   }
@@ -213,10 +207,10 @@ export async function replayDay({ profile, raw, day, outRtDir, schedule, tripReg
       by_first_level: sortedObject(byLevel),
       bound_keys_by_day_type: sortedObject(keysByType),
       release_keys_by_day_type: sortedObject(releaseByType),
-      unbound: journeys.filter((j) => !j.key).map((j) => ({
-        line: j.line, variant: j.variant, planned_start: j.planned_start, readings: j.readings,
-        vehicles: j.vehicles, brigades: j.brigades, tasks: j.tasks,
-        reasons: sortedObject(reasonsOf.get(`${j.line ?? ''}|${j.variant ?? ''}|${j.planned_start}`) ?? new Map()),
+      unbound: journeys.filter((j) => !j.trip_id).map((j) => ({
+        route_id: j.route_id, route_short_name: j.route_short_name, variant_id: j.variant_id, start_time: j.start_time, readings: j.readings,
+        vehicle_ids: j.vehicle_ids, block_ids: j.block_ids, operator_trip_ids: j.operator_trip_ids,
+        reasons: sortedObject(reasonsOf.get(`${j.route_short_name ?? ''}|${j.variant_id ?? ''}|${j.start_time}`) ?? new Map()),
       })),
       late: stats.observations.late,
       without_start: stats.observations.without_start,
@@ -224,12 +218,12 @@ export async function replayDay({ profile, raw, day, outRtDir, schedule, tripReg
     conflicts: stats.conflicts_total,
     feeds,
     punctuality: punct ? {
-      passages: punct.razem.obserwacji,
-      median_s: punct.razem.mediana,
-      p90_s: punct.razem.p90,
-      min_s: punct.razem.min,
-      max_s: punct.razem.max,
-      punctual_ratio: punct.razem.punctual_ratio,
+      passages: punct.total.observations,
+      median_s: punct.total.median,
+      p90_s: punct.total.p90,
+      min_s: punct.total.min,
+      max_s: punct.total.max,
+      punctual_ratio: punct.total.punctual_ratio,
     } : null,
   };
 }

@@ -259,8 +259,8 @@ pełna lista stron z wykazu słupków, wzorców i rejestru wariantów, nie z pot
   (rejestry, strony, wersja programu). Paczka: `writeZip(files, {date: początek ważności})`.
 - Wydanie: nazwa `<początek ważności>-<shortHash(zip)>`. `releases.json` zachowuje kształt
   dotychczasowy (`aktualne`, `wydan`, `wydania[]: {wersja, plik, bajtow, skrotTresci,
-  opublikowane, liczby, manifest, bramka}`) — ścieżka `gtfs/releases.json` odpowiada „tak samo
-  jak dotąd” (krok 11); nowe pola wolno dodać.
+  opublikowane, liczby, manifest, bramka}`) na dysku; ścieżka `gtfs/releases.json` wydaje go
+  z angielskimi nazwami pól (`src/server/keys.mjs`).
 - `src/releases/store.mjs`: `openReleases(dir)` → `{ index(), current() → {name, file, feedVersion}|null,
   add(zipBuf, meta) → {name, created}, setCurrent(name) }` — dopisanie i zmiana `aktualne` jednym
   atomowym zapisem indeksu; istniejąca nazwa z inną treścią → wyjątek (N21).
@@ -287,7 +287,8 @@ pełna lista stron z wykazu słupków, wzorców i rejestru wariantów, nie z pot
   (`src/lib/protobuf.mjs`). Ta sama migawka + wydanie + chwila → ta sama odpowiedź.
 - Archiwum RT, dziennik obserwacji, punktualność, SIRI-Lite, TIDES, `v1/vehicles` — sekcje 11.7–11.10.
   Ścieżki, które istniały w dotychczasowym serwerze (`gtfs-rt/archive/*`, `v1/vehicles`,
-  `v1/history/*`, `siri/*`), zachowują dotychczasowy kształt odpowiedzi (nadzbiór).
+  `v1/history/*`, `siri/*`), mają angielskie nazwy pól (`src/server/keys.mjs`, N17); dawny kształt
+  zostaje tylko na ścieżkach wycofywanych (9.4).
 - `src/replay/index.mjs`: odtwarza archiwum RT i dziennik obserwacji doby z archiwum surowego do
   własnego katalogu; wynik równy zapisanemu przez serwer.
 

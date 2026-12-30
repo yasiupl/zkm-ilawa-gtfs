@@ -16,7 +16,9 @@ import * as views from './views.mjs';
 import { GONE, ALIASES, matchList, deprecationHeaders } from './compat.mjs';
 import { tidesFiles, observationsFromTides, filterObservations, openDayGzip } from './history.mjs';
 import { renderMetrics, METRICS_TYPE } from './metrics.mjs';
-import { createPortal, CSS_FILE } from './portal.mjs';
+import { createPortal } from './portal.mjs';
+import { ASSETS } from './assets.mjs';
+import * as keys from './keys.mjs';
 
 const JSON_TYPE = 'application/json; charset=utf-8';
 const GEOJSON_TYPE = 'application/geo+json; charset=utf-8';
@@ -24,8 +26,10 @@ const HTML_TYPE = 'text/html; charset=utf-8';
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 const FEEDS = { 'vehicle-positions': 'vehiclePositions', 'trip-updates': 'tripUpdates', alerts: 'alerts' };
 const LOGO_TYPES = { '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.webp': 'image/webp', '.gif': 'image/gif' };
-/** Strony portalu nie mają skryptów; style tylko własne i jeden blok z barwami marki. */
-const HTML_CSP = "default-src 'none'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
+/** Strony portalu nie mają skryptów; style i kroje tylko własne, jeden blok z barwami marki. */
+const HTML_CSP = "default-src 'none'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
+/** Dokumentacja (Swagger UI) dostaje skrypty i zapytania — wyłącznie z własnego serwera. */
+const DOCS_CSP = `${HTML_CSP}; script-src 'self'; connect-src 'self'`;
 
 const decode = (s) => {
   try {
@@ -120,7 +124,6 @@ function routeView(fc, per, line) {
 export function createApp({ cfg, operators, log, clock, adminToken }) {
   const files = new FileCache();
   const portal = createPortal({ cfg });
-  const css = fs.readFileSync(CSS_FILE);
   const logo = loadLogo(cfg.brand, log);
   const publicUrl = cfg.instance.public_url;
   const defaultSlug = cfg.instance.default_operator;
@@ -147,7 +150,7 @@ export function createApp({ cfg, operators, log, clock, adminToken }) {
     return b;
   }
   const ok = (value, cache, extra = {}) => ({ status: 200, body: jsonBody(value), type: JSON_TYPE, cache, ...extra });
-  const html = (text, cache = CACHE.short) => ({ status: 200, body: Buffer.from(text), type: HTML_TYPE, cache, headers: { 'Content-Security-Policy': HTML_CSP } });
+  const html = (text, cache = CACHE.short, csp = HTML_CSP) => ({ status: 200, body: Buffer.from(text), type: HTML_TYPE, cache, headers: { 'Content-Security-Policy': csp } });
   const fileResult = (e, type, cache, headers) => ({ status: 200, body: e.buf, type, cache, etag: e.etag, lastModified: e.mtimeMs, headers });
   const redirect = (location) => ({ status: 308, location, cache: CACHE.redirect });
   const unavailable = (detail) => ({ ...problem(503, detail), headers: { 'Retry-After': '60' } });
@@ -163,11 +166,11 @@ export function createApp({ cfg, operators, log, clock, adminToken }) {
   }
 
   const releaseIndexes = new WeakMap();
-  /** Indeks wydań w kształcie dotychczasowym, z dopisanym adresem każdej paczki. */
+  /** Indeks wydań z adresem każdej paczki, z angielskimi nazwami pól. */
   function releasesWithUrls(idx, pub) {
     let out = releaseIndexes.get(idx);
     if (!out) {
-      out = { ...idx, wydania: (idx.wydania ?? []).map((w) => ({ ...w, url: `${pub}/gtfs/releases/${w.wersja}.zip` })) };
+      out = keys.english({ ...idx, _opis: keys.RELEASES_DESCRIPTION, wydania: (idx.wydania ?? []).map((w) => ({ ...w, url: `${pub}/gtfs/releases/${w.wersja}.zip` })) }, keys.RELEASES);
       releaseIndexes.set(idx, out);
     }
     return out;
@@ -197,8 +200,16 @@ export function createApp({ cfg, operators, log, clock, adminToken }) {
     });
   }
 
-  const openapiBuffers = new Map();
-  const docsBuffers = new Map();
+  const reconciliations = new Lru(4);
+  /** Raport niezgodności z angielskimi nazwami pól, przekształcony raz na treść pliku. */
+  function reconciliationResult(entry) {
+    const body = reconciliations.get(entry.etag, () => Buffer.from(JSON.stringify(keys.reconciliationKeys(JSON.parse(entry.buf.toString('utf8'))))));
+    return { status: 200, body, type: JSON_TYPE, cache: CACHE.short, lastModified: entry.mtimeMs };
+  }
+
+  // Opis interfejsu i dokumentacja w obu językach, składane raz na przewoźnika i język.
+  const openapiBuffers = new Lru(64);
+  const docsBuffers = new Lru(64);
 
   function tidesEntry(c, date) {
     return files.read(c.op.historyPath(date, 'tides.zip'));
@@ -212,7 +223,7 @@ export function createApp({ cfg, operators, log, clock, adminToken }) {
   function statusResult(focus, nowMs) {
     let body;
     try {
-      body = views.statusView({ cfg, operators, focus, nowMs, log });
+      body = keys.statusKeys(views.statusView({ cfg, operators, focus, nowMs, log }));
     } catch (e) {
       // `status` odpowiada 200, dopóki proces żyje (13.4) — także gdy diagnostyka zawiedzie.
       log.error('status', e);
@@ -266,7 +277,7 @@ export function createApp({ cfg, operators, log, clock, adminToken }) {
 
     async archiveIndex(c) {
       const days = [...((await c.op.engine.archiveDays()) ?? [])].sort((a, b) => String(a.date).localeCompare(String(b.date)));
-      return ok({
+      return ok(keys.english({
         wlaczone: true,
         dni: days.map((d) => d.date),
         od: days[0]?.date ?? null,
@@ -275,7 +286,7 @@ export function createApp({ cfg, operators, log, clock, adminToken }) {
         zapisanychWTymUruchomieniu: null,
         blad: null,
         days: days.map((d) => ({ date: d.date, closed: !!d.closed, bytes: d.bytes ?? null, url: `${c.pub}/gtfs-rt/archive/${d.date}.jsonl.gz` })),
-      }, CACHE.short);
+      }, keys.ARCHIVE), CACHE.short);
     },
 
     async archiveDay(c, p) {
@@ -332,8 +343,9 @@ export function createApp({ cfg, operators, log, clock, adminToken }) {
     routesGeojson: (c) => routes(c, { per: c.query.get('per'), line: c.query.get('line') }),
 
     openapi(c) {
-      if (!openapiBuffers.has(c.op.slug)) openapiBuffers.set(c.op.slug, Buffer.from(portal.openapiText(c.op)));
-      return { status: 200, body: openapiBuffers.get(c.op.slug), type: 'application/yaml; charset=utf-8', cache: CACHE.medium };
+      const lang = portal.langOf(c.query.get('lang'));
+      const body = openapiBuffers.get(`${c.op.slug}|${lang}`, () => Buffer.from(portal.openapiText(c.op, lang)));
+      return { status: 200, body, type: 'application/yaml; charset=utf-8', cache: CACHE.medium };
     },
 
     variants: (c) => ok(views.variantsView(c.op, { line: c.query.get('line') }), CACHE.long),
@@ -350,12 +362,12 @@ export function createApp({ cfg, operators, log, clock, adminToken }) {
       return ok(cur?.vehicles ?? { vehicles: [] }, CACHE.realtime, { lastModified: Number.isFinite(cur?.header_ms) ? cur.header_ms : undefined });
     },
 
-    historyDays: async (c) => ok(await c.op.engine.history.days(), CACHE.short),
+    historyDays: async (c) => ok(keys.english(await c.op.engine.history.days(), keys.HISTORY_DAYS), CACHE.short),
 
     async historyDay(c, p) {
       if (!DATE_RE.test(p.date)) return badDate();
       const v = await c.op.engine.history.day(p.date);
-      return v ? ok(v, CACHE.short) : problem(404, 'Nie mamy danych z tej doby.');
+      return v ? ok(keys.english(v, keys.HISTORY_DAY), CACHE.short) : problem(404, 'Nie mamy danych z tej doby.');
     },
 
     async historyJourneys(c, p) {
@@ -377,7 +389,7 @@ export function createApp({ cfg, operators, log, clock, adminToken }) {
         f ??= list[0] ?? today;
         t ??= list.at(-1) ?? today;
       }
-      return ok(await c.op.engine.history.summary(f, t, { line: c.query.get('line') }), CACHE.short);
+      return ok(keys.english(await c.op.engine.history.summary(f, t, { line: c.query.get('line') }), keys.HISTORY_SUMMARY), CACHE.short);
     },
 
     traffic: () => ok({
@@ -396,7 +408,8 @@ export function createApp({ cfg, operators, log, clock, adminToken }) {
 
     report: (name) => (c) => {
       const e = files.read(c.op.reportPath(name));
-      return e ? fileResult(e, JSON_TYPE, CACHE.short) : problem(404, 'Raportu jeszcze nie ma.');
+      if (!e) return problem(404, 'Raportu jeszcze nie ma.');
+      return name === 'reconciliation.json' ? reconciliationResult(e) : fileResult(e, JSON_TYPE, CACHE.short);
     },
 
     status: (c) => statusResult(c.op, c.nowMs),
@@ -563,8 +576,8 @@ export function createApp({ cfg, operators, log, clock, adminToken }) {
     if (r === '/') return html(portal.operatorHtml(c.op));
     if (r === '/docs') {
       if (!trailing) return redirect(`/${c.op.slug}/docs/${c.search}`);
-      if (!docsBuffers.has(c.op.slug)) docsBuffers.set(c.op.slug, portal.docsHtml(c.op));
-      return html(docsBuffers.get(c.op.slug), CACHE.medium);
+      const lang = portal.langOf(c.query.get('lang'));
+      return html(docsBuffers.get(`${c.op.slug}|${lang}`, () => portal.docsHtml(c.op, lang)), CACHE.medium, DOCS_CSP);
     }
     let m = match(CURRENT, r);
     if (m) return m.handler(c, m.params);
@@ -645,12 +658,13 @@ export function createApp({ cfg, operators, log, clock, adminToken }) {
 
     if (!prefixed) {
       if (rest === '/') return html(portal.portalHtml(operators));
-      if (rest === '/assets/portal.css') return { status: 200, body: css, type: 'text/css; charset=utf-8', cache: CACHE.assets };
       if (rest === '/assets/logo') {
         return logo
           ? { status: 200, body: logo.buf, type: logo.type, cache: CACHE.assets, headers: { 'Content-Security-Policy': "default-src 'none'; style-src 'unsafe-inline'; sandbox" } }
           : problem(404, 'Wydawca nie ma pliku logo.');
       }
+      const asset = rest.startsWith('/assets/') ? ASSETS.get(rest.slice('/assets/'.length)) : null;
+      if (asset) return { status: 200, body: asset.buf, type: asset.type, cache: CACHE.assets };
     }
     const c = { op, rest, query, search, nowMs, pub: `${publicUrl}/${op.slug}` };
     return routeOperator(c, trailing);

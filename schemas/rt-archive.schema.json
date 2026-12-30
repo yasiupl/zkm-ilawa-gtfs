@@ -2,10 +2,10 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "rt-archive.schema.json",
   "title": "Archiwum RT — wiersz JSONL (SPEC 11.7)",
-  "description": "Jeden wiersz na nowy odczyt pojazdu w służbie (pojazd + czas odczytu). Plik `<rt>/<slug>/archive/<doba>.jsonl` obejmuje dobę obsługi chwili odczytu; po jej końcu jest pakowany do `.jsonl.gz` i od tej chwili niezmienny. Pola `t` i `pojazdy` to nadzbiór wiersza dotychczasowego archiwum RT (jeden pojazd w tablicy) — dotychczasowi czytelnicy działają bez zmian.",
+  "description": "Jeden wiersz na nowy odczyt pojazdu w służbie (pojazd + czas odczytu). Plik `<rt>/<slug>/archive/<doba>.jsonl` obejmuje dobę obsługi chwili odczytu; po jej końcu jest pakowany do `.jsonl.gz` i od tej chwili niezmienny. Nowe wiersze nie mają bloku `pojazdy`; jest tylko w dobach zapisanych wcześniej, których nie zmieniamy.",
   "type": "object",
   "additionalProperties": false,
-  "required": ["v", "service_date", "trip", "level", "reason", "vehicle", "line", "variant", "task", "brigade", "lat", "lon", "delay", "delay_rejected", "next_stop", "next_stop_seq", "planned_start", "start_time", "read_ms", "fetched_ms", "t", "pojazdy"],
+  "required": ["v", "service_date", "trip", "level", "reason", "vehicle", "line", "variant", "task", "brigade", "lat", "lon", "delay", "delay_rejected", "next_stop", "next_stop_seq", "planned_start", "start_time", "read_ms", "fetched_ms", "t"],
   "properties": {
     "v": { "const": 1 },
     "service_date": { "type": "string", "format": "date", "description": "Data obsługi wykonania (6.7): z planowego startu pojazdu; bez startu — doba obsługi chwili odczytu." },
@@ -27,12 +27,13 @@
     "start_time": { "type": ["string", "null"], "pattern": "^\\d{2,}:\\d{2}:\\d{2}$", "description": "Start związanego kursu z wydania (jak `start_time` w GTFS-RT)." },
     "read_ms": { "type": "integer", "description": "Czas odczytu pojazdu (ms epoki)." },
     "fetched_ms": { "type": "integer", "description": "Czas pobrania migawki (ms epoki)." },
-    "t": { "type": "integer", "description": "Zgodność: czas pobrania w sekundach epoki." },
+    "t": { "type": "integer", "description": "Czas pobrania w sekundach epoki." },
     "pojazdy": {
       "type": "array",
       "minItems": 1,
       "maxItems": 1,
-      "description": "Zgodność: wpis pojazdu w kształcie dotychczasowego archiwum RT.",
+      "deprecated": true,
+      "description": "Tylko w dobach zapisanych wcześniej: ten sam odczyt w dawnym kształcie z polskimi nazwami.",
       "items": {
         "type": "object",
         "additionalProperties": false,

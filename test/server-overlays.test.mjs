@@ -13,7 +13,8 @@ import { formatHms, parseHms } from '../src/lib/time.mjs';
 import { MODES, REAL_AVAILABLE, startFixtureServer } from './fixtures/server/harness.mjs';
 import { SLUG, CLOSED_DAY, EXAMPLE_BRAND, OTHER_BRAND, ACTIVE_KEY, REPLACED_KEY, ACTIVE_NUMBER, cleanup } from './fixtures/server/setup.mjs';
 
-const TEMPLATE = new URL('../src/server/openapi.yaml', import.meta.url);
+const TEMPLATES = { pl: new URL('../src/server/openapi.yaml', import.meta.url), en: new URL('../src/server/openapi.en.yaml', import.meta.url) };
+const POLISH = /[ąćęłńóśźżĄĆĘŁŃÓŚŹŻ]/;
 
 /** Ścieżki 1.0.0 (9.1, 9.2) i wycofywane (9.4), które opis musi zawierać. */
 const PATHS_100 = [
@@ -38,16 +39,35 @@ const FAMILIES = [
   'gtfs_raw_archive_last_write_age_seconds', 'gtfs_source_requests_total', 'gtfs_errors_total',
 ];
 
+/** Barwa `#rrggbb` → luminancja względna (WCAG 2). */
+function luminance(hex) {
+  const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255).map((v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4));
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+}
+function contrast(x, y) {
+  const [hi, lo] = [luminance(x), luminance(y)].sort((m, n) => n - m);
+  return (hi + 0.05) / (lo + 0.05);
+}
+/** `color-mix(in srgb, x share, y)` dla barw `#rrggbb`. */
+const mix = (x, share, y) => '#' + [1, 3, 5].map((i) => Math.round(parseInt(x.slice(i, i + 2), 16) * share + parseInt(y.slice(i, i + 2), 16) * (1 - share)).toString(16).padStart(2, '0')).join('');
+
 function concrete(p, release) {
   const v = { release, date: CLOSED_DAY, table: 'vehicle_locations', id: '02002', tripId: 'Z1-R-3-04-0-0600', file: 'stops.txt' };
   const out = p.replace(/\{(\w+)\}/g, (_, k) => v[k]);
   return p === '/siri/stop-monitoring' ? `${out}?MonitoringRef=020-02` : out;
 }
 
-test('szablon openapi.yaml parsuje się jako YAML (OpenAPI 3.1)', () => {
-  const doc = parse(fs.readFileSync(TEMPLATE, 'utf8'));
-  assert.match(doc.openapi, /^3\.1\./);
-  for (const p of [...PATHS_100, ...PATHS_DEPRECATED]) assert.ok(doc.paths[p], `szablon bez ${p}`);
+test('szablony opisu parsują się jako YAML (OpenAPI 3.1) i różnią się tylko językiem', () => {
+  const docs = Object.fromEntries(Object.entries(TEMPLATES).map(([lang, file]) => [lang, parse(fs.readFileSync(file, 'utf8'))]));
+  for (const [lang, doc] of Object.entries(docs)) {
+    assert.match(doc.openapi, /^3\.1\./);
+    for (const p of [...PATHS_100, ...PATHS_DEPRECATED]) assert.ok(doc.paths[p], `szablon ${lang} bez ${p}`);
+  }
+  // Teksty dla ludzi zastępujemy znacznikiem: ścieżki, parametry i pola mają być te same.
+  const TEXT = new Set(['title', 'summary', 'description']);
+  const shape = (v) => (Array.isArray(v) ? v.map(shape)
+    : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, TEXT.has(k) && typeof x === 'string' ? 'tekst' : shape(x)])) : v);
+  assert.deepEqual(shape(docs.en), shape(docs.pl));
 });
 
 for (const mode of MODES) {
@@ -131,6 +151,54 @@ for (const mode of MODES) {
       }
       // Dane rdzenia nie zależą od marki serwera.
       assert.ok((await a.get(`/${SLUG}/gtfs/static.zip`)).body.equals((await c.get(`/${SLUG}/gtfs/static.zip`)).body));
+    });
+
+    test('dokumentacja: po polsku i po angielsku, z własnych plików, czytelne barwy', async () => {
+      // Szablon bez podstawień: nazwy przewoźnika i wydawcy mają prawo do polskich liter.
+      const english = fs.readFileSync(TEMPLATES.en, 'utf8').replace(/^(?:#[^\n]*\n)+/, '');
+      assert.deepEqual(english.split('\n').filter((l) => POLISH.test(l)), [], 'polski tekst w angielskim opisie');
+      const summary = async (query) => parse((await a.get(`/${SLUG}/openapi.yaml${query}`)).text()).paths['/gtfs/releases.json'].get.summary;
+      assert.match(await summary(''), POLISH);
+      assert.equal(await summary('?lang=pl'), await summary(''));
+      assert.equal(await summary('?lang=nie-ma'), await summary(''));
+      assert.doesNotMatch(await summary('?lang=en'), POLISH);
+      for (const [query, lang, other] of [['', 'pl', 'en'], ['?lang=en', 'en', 'pl']]) {
+        const page = (await a.get(`/${SLUG}/docs/${query}`)).text();
+        assert.ok(page.includes(`<html lang="${lang}">`));
+        assert.ok(page.includes(`data-spec="/${SLUG}/openapi.yaml?lang=${lang}"`));
+        assert.ok(page.includes(`href="/${SLUG}/docs/?lang=${other}"`), 'bez przełącznika języka');
+      }
+
+      for (const s of [a, c]) {
+        const res = await s.get(`/${SLUG}/docs/`);
+        const page = res.text();
+        const csp = res.headers['content-security-policy'];
+        assert.match(csp, /script-src 'self'(;|$)/);
+        assert.match(csp, /connect-src 'self'(;|$)/);
+        assert.ok(!/<script(?![^>]* src=)/.test(page), 'skrypt w treści strony nie zadziała przy tej polityce');
+        const used = [...page.matchAll(/(?:src|href)="(\/assets\/[^"]+)"/g)].map((m) => m[1]);
+        for (const name of ['swagger-ui.css', 'docs.css', 'portal.css', 'swagger-ui-bundle.js', 'docs.js']) {
+          assert.ok(used.some((u) => u.startsWith(`/assets/${name}?v=`)), `strona bez ${name}`);
+        }
+        for (const u of used) {
+          const file = await s.get(u);
+          assert.equal(file.status, 200, u);
+          assert.match(file.headers['content-type'], /^(text\/(css|javascript)|image\/)/, u);
+        }
+
+        const v = Object.fromEntries([...page.matchAll(/--(\w+):(#[0-9a-f]{6})/gi)].map((m) => [m[1], m[2]]));
+        const share = /--ground: color-mix\(in srgb, var\(--text\) (\d+)%, var\(--paper\)\)/.exec((await s.get('/assets/portal.css')).text())[1];
+        const ground = mix(v.text, share / 100, v.paper);
+        for (const [fg, bg, what] of [
+          [v.text, v.paper, 'tekst na karcie'], [v.text, ground, 'tekst na tle strony'],
+          [v.muted, v.paper, 'tekst pomocniczy na karcie'], [v.muted, ground, 'tekst pomocniczy na tle strony'],
+          [v.link, v.paper, 'odnośnik na karcie'], [v.link, ground, 'odnośnik na tle strony'],
+          [v.text, v.accent, 'przycisk'],
+        ]) assert.ok(contrast(fg, bg) >= 4.5, `${what}: ${fg} na ${bg} = ${contrast(fg, bg).toFixed(2)}`);
+      }
+      // Portal nie uruchamia skryptów, a pliki spoza katalogu nie wychodzą.
+      assert.ok(!/script-src/.test((await a.get('/')).headers['content-security-policy']));
+      for (const p of ['/assets/nie-ma.js', '/assets/THIRD-PARTY.md', '/assets/..%2fapp.mjs']) assert.equal((await a.get(p)).status, 404, p);
     });
 
     test('v1/variants: kształt koordynatora, kursy z bieżącego wydania, zera dla wariantu bez kursów', async () => {

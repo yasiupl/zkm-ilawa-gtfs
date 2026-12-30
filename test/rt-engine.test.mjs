@@ -90,8 +90,7 @@ test('11.7: archiwum RT — wiersz na nowy odczyt, bez powtórzeń, poziom wiąz
   const v7 = rows.find((r) => r.vehicle === '7');
   assert.equal(v7.level, 2);
   assert.equal(v7.trip, `${SLUG}:Z1-R-1-01-0-0800`);
-  assert.equal(v7.pojazdy[0].poziomWiazania, 2, 'nadzbiór dotychczasowego wiersza');
-  assert.equal(v7.pojazdy[0].kurs, 'Z1-R-1-01-0-0800');
+  assert.ok(!Object.hasOwn(v7, 'pojazdy'), 'wiersz ma tylko angielskie nazwy');
   assert.ok(rows.filter((r) => r.vehicle === '9').every((r) => r.level === null && r.trip === null && r.reason === 'no_match'));
   const night = rows.filter((r) => r.vehicle === '4');
   assert.deepEqual(night.map((r) => [r.service_date, r.level, r.start_time]), [[D, 1, '24:30:00'], [D, 1, '24:30:00']]);

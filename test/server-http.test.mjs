@@ -91,7 +91,7 @@ for (const mode of MODES) {
 
     test('wydania i zamknięte doby — immutable; kanały RT — max-age=5; błędy — no-store', async () => {
       const index = (await s.get(`/${SLUG}/gtfs/releases.json`)).json();
-      assert.ok(Array.isArray(index.wydania) && index.wydania.length >= 1);
+      assert.ok(Array.isArray(index.releases) && index.releases.length >= 1);
       const name = s.inst.releaseName;
       const rel = await s.get(`/${SLUG}/gtfs/releases/${name}.zip`);
       assert.equal(rel.status, 200);
@@ -209,7 +209,7 @@ for (const mode of MODES) {
         assert.ok(lines.length >= 1);
         for (const l of lines) JSON.parse(l);
         const index = (await s.get(`/${SLUG}/gtfs-rt/archive`)).json();
-        assert.ok(index.dni.includes(CLOSED_DAY));
+        assert.ok(index.dates.includes(CLOSED_DAY));
         assert.ok(index.days.some((d) => d.date === CLOSED_DAY && d.closed === true));
       } finally {
         s.setNow(NOW_MS);

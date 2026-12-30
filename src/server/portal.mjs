@@ -2,20 +2,24 @@
 // i opis interfejsu (`/<slug>/openapi.yaml`).
 //
 // Marka, adresy, licencja, barwy i logo pochodzą wyłącznie z `brand.json`, `instance.json`
-// i profilu przewoźnika (zasada 13). Strony składamy po stronie serwera, bez skryptów
-// i bez zasobów z zewnątrz — dokumentacja działa bez internetu i bez zależności. Opis
-// interfejsu to szablon z podstawieniami; stronę dokumentacji składamy z tego samego tekstu,
-// więc nie może pominąć żadnej ścieżki opisu.
+// i profilu przewoźnika (zasada 13). Strony składamy po stronie serwera, bez zasobów
+// z zewnątrz. Dokumentacja i opis interfejsu są po polsku i po angielsku (`?lang=pl|en`,
+// domyślnie język wydawcy); pokazuje je Swagger UI z plików w `public/`. Bez skryptów zostaje
+// lista ścieżek z tego samego opisu, więc żadna nie może zniknąć.
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { VERSION, PROGRAM } from '../version.mjs';
+import { assetUrl } from './assets.mjs';
 import { attribution } from './views.mjs';
 import { deprecationValue } from './compat.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
-export const OPENAPI_TEMPLATE_FILE = path.join(HERE, 'openapi.yaml');
-export const CSS_FILE = path.join(HERE, 'public', 'portal.css');
+/** Szablon opisu w każdym języku; ten sam zestaw ścieżek i pól sprawdza test. */
+export const OPENAPI_TEMPLATES = Object.freeze({ pl: path.join(HERE, 'openapi.yaml'), en: path.join(HERE, 'openapi.en.yaml') });
+
+/** Barwa odnośników, gdy marka jej nie podaje: czytelna na jasnym tle (sprawdza test kontrastu). */
+export const DEFAULT_LINK = '#3f6d93';
 
 export const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
@@ -108,44 +112,35 @@ export function dropPaths(text, drop) {
 /** Czy ścieżka należy do nakładki wyłączonej w konfiguracji instancji. */
 export const disabledOverlay = (modules) => (p) => (!modules?.siri && p.startsWith('/siri/')) || (!modules?.netex && /^\/netex\.(zip|xml)$/.test(p));
 
-export function createPortal({ cfg, template = fs.readFileSync(OPENAPI_TEMPLATE_FILE, 'utf8') }) {
+export function createPortal({ cfg }) {
   const brand = cfg.brand;
-  const texts = new Map();
-  const specs = new Map();
-  const docs = new Map();
+  // Komentarz nagłówkowy szablonu (instrukcja dla piszących szablon) nie trafia do odbiorcy.
+  const templates = Object.fromEntries(Object.entries(OPENAPI_TEMPLATES).map(([l, file]) => [l, fs.readFileSync(file, 'utf8').replace(/^(?:#[^\n]*\n)+/, '')]));
 
-  function vars(op) {
+  /** Język opisu: z zapytania, inaczej język wydawcy, a gdy nie ma w nim opisu — angielski. */
+  const langOf = (asked) => [asked, brand.lang].find((l) => Object.hasOwn(templates, l ?? '')) ?? 'en';
+
+  /** Atrybucja w `brand.json` jest w języku wydawcy; w drugim języku składamy ją z nazw. */
+  const attributionIn = (op, lang) => (lang === brand.lang || lang !== 'en' ? attribution(brand, op.profile) : `Published by ${brand.name} from public data of ${op.profile.attribution?.name ?? op.profile.agency.name}.${brand.official ? '' : ' This is an unofficial compilation.'}`);
+
+  function vars(op, lang) {
     return {
       public_url: cfg.instance.public_url,
       slug: op.slug,
       publisher: brand.name,
-      publisher_label: brand.official ? brand.name : `${brand.name} (${brand.texts.unofficial_note})`,
       contact_url: brand.contact_url,
-      license_name: brand.license.name,
       license_url: brand.license.url,
-      license_id: brand.license.id,
+      license_name: lang === brand.lang ? brand.license.name : brand.license.id,
       operator_name: op.profile.agency.name,
       version: VERSION,
       sunset: cfg.instance.sunset,
-      attribution: attribution(brand, op.profile),
+      attribution: attributionIn(op, lang),
       deprecation: deprecationValue(),
     };
   }
 
-  /** `openapi.yaml` przewoźnika — szablon z podstawieniami, liczony raz. */
-  function openapiText(op) {
-    // Komentarz nagłówkowy szablonu (instrukcja dla piszących szablon) nie trafia do odbiorcy.
-    if (!texts.has(op.slug)) {
-      const text = fillTemplate(template.replace(/^(?:#[^\n]*\n)+/, ''), vars(op));
-      texts.set(op.slug, dropPaths(text, disabledOverlay(cfg.instance.modules)));
-    }
-    return texts.get(op.slug);
-  }
-
-  function spec(op) {
-    if (!specs.has(op.slug)) specs.set(op.slug, scanOpenapi(openapiText(op)));
-    return specs.get(op.slug);
-  }
+  /** `openapi.yaml` przewoźnika — szablon z podstawieniami; wynik pamięta serwer. */
+  const openapiText = (op, lang = langOf()) => dropPaths(fillTemplate(templates[lang], vars(op, lang)), disabledOverlay(cfg.instance.modules));
 
   const logo = () => {
     const l = brand.portal.logo;
@@ -153,33 +148,52 @@ export function createPortal({ cfg, template = fs.readFileSync(OPENAPI_TEMPLATE_
     return `<span class="logo-text">${esc(l.text_before ?? '')}<span>${esc(l.text_after ?? '')}</span></span>`;
   };
 
-  function layout({ title, body }) {
+  const LABELS = {
+    pl: { data: 'Dane', nav: 'Serwis danych', contact: 'kontakt', license: 'Licencja opracowania' },
+    en: { data: 'Data', nav: 'Data service', contact: 'contact', license: 'Licence' },
+  };
+
+  /** Wspólna oprawa. `tagline` — dopisek przy logo, `nav` — pozycje menu, `foot` — pierwszy wiersz stopki. */
+  function layout({ title, body, lang = brand.lang, tagline = '', nav = [], button = null, foot = '', head = '', wide = false }) {
     const c = brand.portal.colors;
-    const links = brand.portal.links.map((l) => `<a href="${esc(l.url)}">${esc(l.label)}</a>`).join('');
-    const notice = brand.official ? '' : `<p class="notice">${esc(brand.texts.unofficial_note)}</p>`;
+    const l = LABELS[lang] ?? LABELS.en;
+    const items = nav.map((n) => `<a href="${esc(n.url)}"${n.current ? ' aria-current="page"' : ''}${n.lang ? ` lang="${n.lang}" hreflang="${n.lang}"` : ''}>${esc(n.label)}</a>`).join('');
     return `<!doctype html>
-<html lang="${esc(brand.lang)}">
+<html lang="${esc(lang)}">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${esc(title)}</title>
-<link rel="stylesheet" href="/assets/portal.css">
-<style>:root{--bg:${c.background};--accent:${c.accent};--paper:${c.paper};--text:${c.text};--muted:${c.muted ?? c.text}}</style>
+${head}<link rel="stylesheet" href="${assetUrl('portal.css')}">
+<style>:root{--bg:${c.background};--accent:${c.accent};--paper:${c.paper};--text:${c.text};--muted:${c.muted ?? c.text};--link:${c.link ?? DEFAULT_LINK}}</style>
 </head>
 <body>
-<header class="top"><a class="logo" href="/">${logo()}</a><nav>${links}</nav></header>
-<main>
-${notice}${body}
+<header class="top"><div class="wrap">
+<a class="logo" href="/">${logo()}</a>
+${tagline ? `<span class="tagline">${tagline}</span>` : ''}
+<nav aria-label="${esc(l.nav)}">${items}${button ? `<a class="btn" href="${esc(button.url)}">${esc(button.label)}</a>` : ''}</nav>
+</div></header>
+<main${wide ? ' class="wide"' : ''}>
+${body}
 </main>
 <footer>
-<p>${esc(brand.full_name ?? brand.name)} · <a href="${esc(brand.url)}">${esc(brand.url)}</a> · <a href="${esc(brand.contact_url)}">kontakt</a></p>
-<p>Licencja opracowania: <a href="${esc(brand.license.url)}" rel="license">${esc(brand.license.name)}</a>.</p>
+${foot}<p>${esc(brand.full_name ?? brand.name)} · <a href="${esc(brand.url)}">${esc(brand.url)}</a> · <a href="${esc(brand.contact_url)}">${l.contact}</a></p>
+<p>${l.license}: <a href="${esc(brand.license.url)}" rel="license">${esc(lang === brand.lang ? brand.license.name : brand.license.id)}</a>.</p>
 <p class="muted">${esc(PROGRAM)}</p>
 </footer>
 </body>
 </html>
 `;
   }
+
+  const notice = () => (brand.official ? '' : `<p class="notice">${esc(brand.texts.unofficial_note)}</p>`);
+
+  /** Menu portalu: strony serwisu danych i odnośniki wydawcy. */
+  const portalNav = (slug, current) => [
+    { label: LABELS[brand.lang]?.data ?? LABELS.en.data, url: '/', current },
+    { label: 'API', url: `/${slug}/docs/` },
+    ...brand.portal.links,
+  ];
 
   /** Odnośniki ścieżek przewoźnika — wspólne dla portalu i strony przewoźnika. */
   function pathList(op) {
@@ -228,7 +242,8 @@ ${pathList(op)}
 </section>`).join('\n');
     return layout({
       title: brand.portal.title,
-      body: `<h1>${esc(brand.portal.title)}</h1>
+      nav: portalNav(cfg.instance.default_operator, true),
+      body: `${notice()}<h1>${esc(brand.portal.title)}</h1>
 ${brand.portal.description ? `<p class="lead">${esc(brand.portal.description)}</p>` : ''}
 ${cards}
 <section class="card"><h2>Instancja</h2><ul class="paths">
@@ -242,47 +257,76 @@ ${cards}
   function operatorHtml(op) {
     return layout({
       title: `${op.profile.agency.name} — ${brand.name}`,
-      body: `<h1>${esc(op.profile.agency.name)}</h1>
+      nav: portalNav(op.slug, false),
+      body: `${notice()}<h1>${esc(op.profile.agency.name)}</h1>
 ${releaseLine(op)}
 <p class="muted">${esc(attribution(brand, op.profile))}</p>
 <section class="card">${pathList(op)}</section>`,
     });
   }
 
-  /** Dokumentacja `/<slug>/docs/` — każda operacja z `openapi.yaml`. */
-  function docsHtml(op) {
-    if (docs.has(op.slug)) return docs.get(op.slug);
+  const DOCS = {
+    pl: { title: 'dokumentacja API', tagline: 'rozkład i dane bieżące', status: 'Stan', back: 'Wróć do', other: 'English', base: 'Adres bazowy', spec: 'Opis OpenAPI 3.1', required: 'wymagany', deprecated: 'wycofywana' },
+    en: { title: 'API documentation', tagline: 'timetable and live data', status: 'Status', back: 'Back to', other: 'Polski', base: 'Base address', spec: 'OpenAPI 3.1 description', required: 'required', deprecated: 'deprecated' },
+  };
+
+  /** Lista operacji z `openapi.yaml` w samym HTML — widoczna, gdy przeglądarka nie uruchamia skryptów. */
+  function staticList(op, lang) {
     const base = `/${op.slug}`;
+    const l = DOCS[lang];
     const groups = new Map();
-    for (const o of spec(op)) {
-      const tag = o.tags[0] ?? 'inne';
+    for (const o of scanOpenapi(openapiText(op, lang))) {
+      const tag = o.tags[0] ?? 'other';
       if (!groups.has(tag)) groups.set(tag, []);
       groups.get(tag).push(o);
     }
-    const TAG_TITLES = { core: 'Rdzeń', overlays: 'Nakładki', api: 'Własne API (nieoficjalne)', instance: 'Instancja', admin: 'Administracja', deprecated: 'Ścieżki wycofywane' };
-    const sections = [...groups].map(([tag, ops]) => `<section class="card"><h2>${esc(TAG_TITLES[tag] ?? tag)}</h2>
-${ops.map((o) => {
-    const linkable = o.method === 'get' && !o.path.includes('{');
-    const label = `<code>${esc(o.path)}</code>`;
-    const params = o.params.length
-      ? `<ul class="params">${o.params.map((p) => `<li><code>${esc(p.name)}</code> <span class="muted">(${esc(p.in ?? '')}${p.required ? ', wymagany' : ''})</span> ${rich(p.description)}</li>`).join('')}</ul>`
-      : '';
-    return `<article class="op${o.deprecated ? ' deprecated' : ''}">
-<h3><span class="method">${esc(o.method.toUpperCase())}</span> ${linkable ? `<a href="${base}${esc(o.path)}">${label}</a>` : label}${o.deprecated ? ' <span class="badge">wycofywana</span>' : ''}</h3>
+    const operation = (o) => {
+      const linkable = o.method === 'get' && !o.path.includes('{');
+      const label = `<code>${esc(o.path)}</code>`;
+      const params = o.params.length
+        ? `<ul class="params">${o.params.map((p) => `<li><code>${esc(p.name)}</code> <span class="muted">(${esc(p.in ?? '')}${p.required ? `, ${l.required}` : ''})</span> ${rich(p.description)}</li>`).join('')}</ul>`
+        : '';
+      return `<article class="op${o.deprecated ? ' deprecated' : ''}">
+<h3><span class="method">${esc(o.method.toUpperCase())}</span> ${linkable ? `<a href="${base}${esc(o.path)}">${label}</a>` : label}${o.deprecated ? ` <span class="badge">${l.deprecated}</span>` : ''}</h3>
 <p>${rich(o.summary)}</p>
 <p class="muted">${rich(o.description)}</p>
 ${params}</article>`;
-  }).join('\n')}</section>`).join('\n');
-    const html = layout({
-      title: `API — ${op.profile.agency.name} — ${brand.name}`,
-      body: `<h1>Dokumentacja interfejsu — ${esc(op.profile.agency.name)}</h1>
-<p>Adres bazowy: <code>${esc(`${cfg.instance.public_url}${base}`)}</code>. Opis w formacie OpenAPI 3.1: <a href="${base}/openapi.yaml">openapi.yaml</a>.</p>
-<p class="muted">${esc(attribution(brand, op.profile))} Ścieżki wycofywane działają do ${esc(cfg.instance.sunset)}.</p>
-${sections}`,
-    });
-    docs.set(op.slug, html);
-    return html;
+    };
+    return [...groups].map(([tag, ops]) => `<section class="card"><h2>${esc(tag)}</h2>
+${ops.map(operation).join('\n')}</section>`).join('\n');
   }
 
-  return { openapiText, spec, portalHtml, operatorHtml, docsHtml };
+  /** Dokumentacja `/<slug>/docs/` — Swagger UI z plików serwera; adresy bierze ze strony (`docs.js`). */
+  function docsHtml(op, lang = langOf()) {
+    const base = `/${op.slug}`;
+    const l = DOCS[lang];
+    const other = lang === 'pl' ? 'en' : 'pl';
+    const yaml = `${base}/openapi.yaml?lang=${lang}`;
+    return layout({
+      lang,
+      title: `${op.profile.agency.name} — ${l.title} — ${brand.name}`,
+      tagline: `<b>${esc(op.profile.agency.name)}</b> — ${l.tagline}`,
+      nav: [
+        { label: LABELS[lang].data, url: '/' },
+        { label: 'API', url: `${base}/docs/?lang=${lang}`, current: true },
+        { label: 'GTFS', url: `${base}/gtfs/static.zip` },
+        { label: l.status, url: `${base}/status` },
+        { label: l.other, url: `${base}/docs/?lang=${other}`, lang: other },
+      ],
+      button: { label: `${l.back} ${brand.name}`, url: brand.url },
+      foot: `<p>${esc(attributionIn(op, lang))}</p>\n`,
+      head: `<link rel="stylesheet" href="${assetUrl('swagger-ui.css')}">\n<link rel="stylesheet" href="${assetUrl('docs.css')}">\n`,
+      wide: true,
+      body: `<div id="swagger" data-spec="${yaml}" data-server="${esc(`${cfg.instance.public_url}${base}`)}" data-base="${base}"></div>
+<noscript>
+<h1>${esc(op.profile.agency.name)} — ${l.title}</h1>
+<p>${l.base}: <code>${esc(`${cfg.instance.public_url}${base}`)}</code>. ${l.spec}: <a href="${yaml}">openapi.yaml</a>.</p>
+${staticList(op, lang)}
+</noscript>
+<script src="${assetUrl('swagger-ui-bundle.js')}"></script>
+<script src="${assetUrl('docs.js')}"></script>`,
+    });
+  }
+
+  return { langOf, openapiText, portalHtml, operatorHtml, docsHtml };
 }

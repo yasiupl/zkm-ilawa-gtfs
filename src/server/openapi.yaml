@@ -4,10 +4,10 @@
 # Opis jednej operacji: `summary` i `description` w jednym wierszu — z nich składa się strona /docs/.
 openapi: "3.1.0"
 info:
-  title: "{{publisher}} — {{operator_name}}: rozkład i dane bieżące"
+  title: "{{operator_name}}: rozkład i dane bieżące — {{publisher}}"
   version: "{{version}}"
-  summary: "GTFS Schedule, GTFS Realtime, SIRI-Lite, NeTEx, TIDES i własne API danych komunikacji."
-  description: "Rozkład i dane bieżące przewoźnika {{operator_name}} w otwartych standardach. Wydawca: {{publisher_label}}. {{attribution}} Kontraktem jest rdzeń: `gtfs/static.zip` i trzy kanały GTFS Realtime pod stałymi adresami, z identyfikatorami kursów trwałymi między wydaniami. Nakładki (SIRI-Lite, NeTEx, TIDES, GeoJSON) są wyprowadzane z rdzenia. Własne API jest jawnie nieoficjalne i zawiera wyłącznie to, czego GTFS nie wyraża. Godziny są w strefie przewoźnika, w ISO 8601 z przesunięciem. Ścieżki wycofywane działają do {{sunset}} i niosą nagłówki Deprecation, Sunset oraz Link do następcy; ścieżki wycofane (`/ilsip/pass/*`, `/gtfs/compare.json`, `/gtfs/learned.zip`, `/gtfs/report.json`, `/stops.json`, `/stops.csv`, `/api/*`) odpowiadają 410 z Link do następcy."
+  summary: "GTFS Schedule, GTFS Realtime, SIRI-Lite, NeTEx, TIDES i małe własne API."
+  description: "Rozkład i dane bieżące przewoźnika {{operator_name}} w otwartych standardach. {{attribution}}\n\nZacznij od `gtfs/static.zip` i trzech kanałów GTFS Realtime: ich adresy są stałe, a identyfikatory kursów nie zmieniają się między wydaniami. SIRI-Lite, NeTEx, TIDES i GeoJSON niosą te same dane w innych standardach. API `v1/` jest nieoficjalne i zawiera tylko to, czego GTFS nie wyraża.\n\nPola w odpowiedziach mają angielskie nazwy. Dawny kształt z polskimi nazwami mają tylko ścieżki wycofywane.\n\nGodziny są w strefie przewoźnika, w ISO 8601 z przesunięciem. Ścieżki wycofywane działają do {{sunset}} i mają nagłówki Deprecation, Sunset oraz Link do następcy. Ścieżki wycofane (`/ilsip/pass/*`, `/gtfs/compare.json`, `/gtfs/learned.zip`, `/gtfs/report.json`, `/stops.json`, `/stops.csv`, `/api/*`) odpowiadają 410 z Link do następcy."
   contact:
     name: "{{publisher}}"
     url: "{{contact_url}}"
@@ -16,7 +16,7 @@ info:
     url: "{{license_url}}"
 servers:
   - url: "{{public_url}}/{{slug}}"
-    description: "{{operator_name}} — prefiks przewoźnika w instancji {{publisher}}"
+    description: "{{operator_name}}, wydawca: {{publisher}}"
 tags:
   - name: core
     description: "Rdzeń: GTFS Schedule i GTFS Realtime — kontrakt dla silników tras, katalogów feedów i aplikacji."
@@ -51,12 +51,14 @@ paths:
       tags: [core]
       operationId: gtfsReleases
       summary: "Indeks wszystkich wydań GTFS"
-      description: "Co i kiedy faktycznie opublikowano: `aktualne` wskazuje bieżące wydanie, `wydania[]` — wszystkie, z adresem `url` każdej paczki. Wydania są niezmienne."
+      description: "Co i kiedy faktycznie opublikowano: `current` wskazuje bieżące wydanie, `releases[]` — wszystkie, z adresem `url` każdej paczki. Wydania są niezmienne."
       responses:
         "200":
           description: "Indeks wydań."
           content:
-            application/json: {}
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReleaseIndex"
   /gtfs/releases/{release}.zip:
     get:
       tags: [core]
@@ -175,12 +177,14 @@ paths:
       tags: [core]
       operationId: rtArchiveIndex
       summary: "Indeks archiwum RT"
-      description: "Doby obsługi zapisane w archiwum RT: `dni`, `od`, `do`, `bajtow` oraz `days[]` z informacją, czy doba jest zamknięta, i adresem pliku."
+      description: "Doby obsługi zapisane w archiwum RT: `dates`, `from`, `to`, `bytes` oraz `days[]` z informacją, czy doba jest zamknięta, i adresem pliku."
       responses:
         "200":
           description: "Indeks archiwum."
           content:
-            application/json: {}
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RealtimeArchive"
   /gtfs-rt/archive/{date}.jsonl.gz:
     get:
       tags: [core]
@@ -420,7 +424,9 @@ paths:
         "200":
           description: "Doby."
           content:
-            application/json: {}
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HistoryDays"
   /v1/history/days/{date}:
     get:
       tags: [api]
@@ -439,7 +445,9 @@ paths:
         "200":
           description: "Zestawienie doby."
           content:
-            application/json: {}
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HistoryDay"
         "400":
           $ref: "#/components/responses/Problem"
         "404":
@@ -496,7 +504,9 @@ paths:
         "200":
           description: "Zestawienie zakresu."
           content:
-            application/json: {}
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HistorySummary"
   /v1/traffic:
     get:
       tags: [api]
@@ -1104,3 +1114,224 @@ components:
                 type: [object, "null"]
               gate:
                 type: [object, "null"]
+    ReleaseIndex:
+      type: object
+      properties:
+        description:
+          type: string
+        current:
+          type: [string, "null"]
+          description: "Nazwa bieżącego wydania."
+        count:
+          type: integer
+          description: "Liczba wydań."
+        releases:
+          type: array
+          items:
+            type: object
+            properties:
+              version:
+                type: string
+                description: "Nazwa wydania: początek ważności i skrót treści."
+              url:
+                type: string
+              file:
+                type: string
+              bytes:
+                type: integer
+              content_hash:
+                type: string
+              published_at:
+                type: string
+              feed_version:
+                type: [string, "null"]
+              counts:
+                type: object
+                description: "Liczby: `stops`, `routes`, `trips`, `stop_times`, `services`, `shapes`."
+                additionalProperties:
+                  type: integer
+              gate:
+                type: object
+                description: "Wynik bramki jakości."
+                properties:
+                  publish:
+                    type: boolean
+                  errors:
+                    type: integer
+                  warnings:
+                    type: integer
+                  external_check:
+                    type: [object, "null"]
+                    description: "Porównanie z odjazdami ze stron przewoźnika: `departures`, `matched`, `broken`."
+              manifest:
+                type: object
+                description: "Z czego zbudowano wydanie."
+              imported:
+                type: [object, "null"]
+                description: "Skąd przejęto wydanie sprzed tej wersji programu."
+    RealtimeArchive:
+      type: object
+      properties:
+        enabled:
+          type: boolean
+        dates:
+          type: array
+          description: "Doby RRRR-MM-DD."
+          items:
+            type: string
+        from:
+          type: [string, "null"]
+        to:
+          type: [string, "null"]
+        bytes:
+          type: integer
+        written_this_run:
+          type: [integer, "null"]
+        error:
+          type: [string, "null"]
+        days:
+          type: array
+          items:
+            type: object
+            properties:
+              date:
+                type: string
+              closed:
+                type: boolean
+                description: "Doba zamknięta już się nie zmieni."
+              bytes:
+                type: [integer, "null"]
+              url:
+                type: string
+    HistoryDays:
+      type: object
+      properties:
+        days:
+          type: array
+          description: "Doby RRRR-MM-DD."
+          items:
+            type: string
+        from:
+          type: [string, "null"]
+        to:
+          type: [string, "null"]
+        day_count:
+          type: integer
+        observations_written:
+          type: integer
+          description: "Odczyty zapisane od uruchomienia serwera."
+        duplicates_skipped:
+          type: integer
+        raw_days:
+          type: [integer, "null"]
+        error:
+          type: [string, "null"]
+    PunctualityStats:
+      type: object
+      properties:
+        observations:
+          type: integer
+          description: "Liczba przejazdów przez słupki."
+        median:
+          type: [number, "null"]
+          description: "Mediana odchyłki w sekundach; plus to opóźnienie."
+        mean:
+          type: [number, "null"]
+        p90:
+          type: [number, "null"]
+        min:
+          type: [number, "null"]
+        max:
+          type: [number, "null"]
+        punctual_percent:
+          type: [number, "null"]
+          description: "Udział punktualnych w procentach."
+        punctual:
+          type: integer
+          description: "Liczba punktualnych."
+        punctual_ratio:
+          type: [number, "null"]
+          description: "Udział punktualnych od 0 do 1."
+    HistoryDay:
+      type: object
+      properties:
+        service_date:
+          type: string
+        built_at:
+          type: [string, "null"]
+        closed:
+          type: boolean
+        range:
+          type: object
+          description: "Pierwszy i ostatni odczyt."
+          properties:
+            from:
+              type: [string, "null"]
+            to:
+              type: [string, "null"]
+        total:
+          $ref: "#/components/schemas/PunctualityStats"
+        vehicles:
+          type: integer
+        trips:
+          type: integer
+        lines:
+          type: object
+          description: "Według linii."
+          additionalProperties:
+            $ref: "#/components/schemas/PunctualityStats"
+        hours:
+          type: object
+          description: "Według godziny."
+          additionalProperties:
+            $ref: "#/components/schemas/PunctualityStats"
+        stops:
+          type: object
+          description: "Według słupka."
+          additionalProperties:
+            $ref: "#/components/schemas/PunctualityStats"
+        unit:
+          type: string
+        punctual_window_s:
+          type: array
+          items:
+            type: integer
+        archive_rows:
+          type: integer
+        histograms:
+          type: object
+          description: "Liczba przejazdów według odchyłki w sekundach."
+    HistorySummary:
+      type: object
+      properties:
+        from:
+          type: string
+        to:
+          type: string
+        day_count:
+          type: integer
+        observations:
+          type: integer
+        line:
+          type: [string, "null"]
+          description: "Linia z zapytania."
+        total:
+          $ref: "#/components/schemas/PunctualityStats"
+        lines:
+          type: object
+          description: "Według linii."
+          additionalProperties:
+            $ref: "#/components/schemas/PunctualityStats"
+        days:
+          type: array
+          items:
+            type: object
+            properties:
+              service_date:
+                type: string
+              observations:
+                type: integer
+              median:
+                type: [number, "null"]
+              punctual_percent:
+                type: [number, "null"]

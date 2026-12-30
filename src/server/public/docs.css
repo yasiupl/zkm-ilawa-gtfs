@@ -1,0 +1,170 @@
+/* Swagger UI w barwach wydawcy — nakładka na swagger-ui.css. Zmienia kolory, krój i kształty,
+   nie układ, żeby aktualizacja Swaggera niczego nie zepsuła. Zmienne ustawia portal.css
+   i serwer (`brand.json`). */
+
+.swagger-ui,
+.swagger-ui .info li, .swagger-ui .info p, .swagger-ui .info table,
+.swagger-ui .opblock-tag, .swagger-ui .opblock .opblock-summary-operation-id,
+.swagger-ui .opblock .opblock-summary-path, .swagger-ui .opblock .opblock-summary-description,
+.swagger-ui .btn, .swagger-ui select, .swagger-ui input, .swagger-ui textarea,
+.swagger-ui .parameter__name, .swagger-ui table thead tr td, .swagger-ui table thead tr th,
+.swagger-ui .response-col_status, .swagger-ui .tab li, .swagger-ui .model-title {
+  font-family: var(--font);
+  color: var(--text);
+}
+
+.swagger-ui .info .title { font-family: var(--font); font-weight: 800; color: var(--text); }
+.swagger-ui .info .title small.version-stamp { background: var(--link); }
+.swagger-ui .info .title small { background: var(--text); border-radius: 6px; }
+.swagger-ui .info a, .swagger-ui a { color: var(--link); }
+.swagger-ui .info a:hover, .swagger-ui a:hover { color: var(--text); }
+
+/* Tabela w opisie — taka sama jak w artykułach na portalu. */
+.swagger-ui .info table { border-collapse: collapse; margin: 10px 0; }
+.swagger-ui .info table th, .swagger-ui .info table td {
+  border: 1px solid var(--line); padding: 6px 10px; text-align: left;
+}
+.swagger-ui .info table th { background: var(--ground); font-weight: 700; }
+/* Kod w opisie (pojedyncze słowo w zdaniu) — jasne tło. Blokom z wynikami API
+   to tło trzeba zdjąć, bo leżą na ciemnym <pre class="microlight">. */
+.swagger-ui .info code, .swagger-ui .renderedMarkdown code, .swagger-ui p > code {
+  background: var(--ground); border: 1px solid var(--line); border-radius: 4px;
+  padding: 1px 5px; font-size: 13px;
+}
+.swagger-ui .microlight code,
+.swagger-ui .highlight-code code,
+.swagger-ui .model-example code,
+.swagger-ui pre code {
+  background: none !important; border: 0 !important; padding: 0 !important;
+  color: inherit; font-size: inherit;
+}
+
+/* Grupy adresów */
+.swagger-ui .opblock-tag {
+  border-bottom: 3px solid var(--accent);
+  font-size: 20px; font-weight: 800; padding: 12px 0 8px;
+}
+.swagger-ui .opblock-tag small { color: var(--muted); font-weight: 400; }
+
+/* Pojedynczy adres: spokojniejsze bloki, zamiast pastelowych pasów Swaggera */
+.swagger-ui .opblock {
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-left: 6px solid var(--link);
+  border-radius: 12px;
+  box-shadow: none;
+  margin: 0 0 12px;
+}
+.swagger-ui .opblock.opblock-get { background: var(--paper); border-left-color: var(--link); }
+.swagger-ui .opblock.opblock-post { border-left-color: #1e7a46; }
+.swagger-ui .opblock.opblock-delete { border-left-color: #c0392b; }
+.swagger-ui .opblock .opblock-summary { border-bottom: 0; padding: 8px 12px; }
+.swagger-ui .opblock .opblock-summary-method {
+  background: var(--text); border-radius: 8px; font-family: var(--font);
+  font-weight: 700; text-shadow: none; min-width: 72px;
+}
+.swagger-ui .opblock.is-open .opblock-summary { border-bottom: 1px solid var(--line); }
+.swagger-ui .opblock .opblock-summary-path { font-weight: 700; }
+.swagger-ui .opblock-description-wrapper p, .swagger-ui .opblock-external-docs-wrapper p {
+  font-family: var(--font); color: var(--text);
+}
+
+/* Przyciski */
+.swagger-ui .btn {
+  border-radius: 8px; border: 2px solid var(--line); box-shadow: none; font-weight: 700;
+}
+.swagger-ui .btn:hover { border-color: var(--text); }
+.swagger-ui .btn.execute {
+  background: var(--text); border-color: var(--text); color: var(--paper);
+}
+.swagger-ui .btn.execute:hover { background: var(--link); border-color: var(--link); }
+.swagger-ui .btn.try-out__btn { background: var(--accent); border-color: var(--text); color: var(--text); }
+.swagger-ui .btn.try-out__btn:hover { background: color-mix(in srgb, var(--accent) 65%, var(--paper)); }
+.swagger-ui .btn.cancel { background: var(--paper); border-color: var(--line); color: var(--muted); }
+
+/* Pola i wyniki */
+.swagger-ui select, .swagger-ui input[type=text], .swagger-ui input[type=email],
+.swagger-ui input[type=password], .swagger-ui textarea {
+  border: 2px solid var(--line); border-radius: 8px; box-shadow: none; background: var(--paper);
+}
+.swagger-ui .highlight-code > .microlight, .swagger-ui .model-example,
+.swagger-ui .responses-inner pre, .swagger-ui .body-param pre {
+  background: var(--text); border-radius: 10px; color: var(--paper);
+}
+.swagger-ui .response-col_status { font-weight: 700; }
+.swagger-ui table thead tr th, .swagger-ui table thead tr td {
+  border-bottom: 2px solid var(--accent); color: var(--text); font-weight: 700;
+}
+.swagger-ui .parameter__type { color: var(--muted); font-family: var(--font); }
+.swagger-ui .parameter__name.required:after { color: #c0392b; }
+.swagger-ui .tab li.active { color: var(--text); font-weight: 700; }
+
+/* Schematy na dole */
+.swagger-ui section.models { border: 1px solid var(--line); border-radius: 12px; background: var(--paper); }
+.swagger-ui section.models.is-open h4 { border-bottom: 1px solid var(--line); }
+.swagger-ui .model-box { background: var(--ground); border-radius: 8px; }
+
+/* Schowane: pasek adresu Swaggera i jego logo — mamy własną belkę */
+.swagger-ui .topbar, .swagger-ui .information-container .info__tos { display: none; }
+.swagger-ui .scheme-container { background: var(--paper); box-shadow: none; border: 1px solid var(--line); border-radius: 12px; margin: 0 0 18px; }
+
+/* Znaczki metod: Swagger koloruje je własnymi selektorami o wyższej wadze,
+   więc nadpisujemy je wprost, barwami portalu. */
+.swagger-ui .opblock.opblock-get .opblock-summary-method { background: var(--link); }
+.swagger-ui .opblock.opblock-post .opblock-summary-method { background: #1e7a46; }
+.swagger-ui .opblock.opblock-put .opblock-summary-method { background: #b9770e; }
+.swagger-ui .opblock.opblock-delete .opblock-summary-method { background: #c0392b; }
+.swagger-ui .opblock.opblock-get .opblock-summary { border-color: var(--line); }
+.swagger-ui .opblock.opblock-get { border-color: var(--line); border-left-color: var(--link); }
+
+/* Bloki z kodem: ciemne tło portalu i czytelny tekst.
+   Swagger koloruje składnię stylami w atrybutach, więc rozjaśniamy te tokeny,
+   które na ciemnym tle znikały — zwłaszcza komentarze (#4c566a z motywu nord). */
+.swagger-ui .microlight,
+.swagger-ui .curl-command .microlight,
+.swagger-ui .highlight-code > .microlight,
+.swagger-ui .responses-inner pre,
+.swagger-ui .body-param pre,
+.swagger-ui .request-url pre {
+  background: var(--bg) !important;
+  color: #e9edf4 !important;
+  font-family: var(--mono) !important;
+  font-size: 13px;
+  line-height: 1.65;
+  border-radius: 10px;
+}
+
+/* Tokeny składni z motywu nord — podniesione tak, by każdy miał kontrast co najmniej 4.5:1. */
+.swagger-ui .microlight span[style*="rgb(76, 86, 106)"] { color: #a7b3c9 !important; }   /* komentarze */
+.swagger-ui .microlight span[style*="rgb(216, 222, 233)"] { color: #e9edf4 !important; } /* tekst zwykły */
+.swagger-ui .microlight span[style*="rgb(163, 190, 140)"] { color: #a9d989 !important; } /* ciągi znaków */
+.swagger-ui .microlight span[style*="rgb(129, 161, 193)"] { color: #8fc1f0 !important; } /* nazwy pól */
+.swagger-ui .microlight span[style*="rgb(180, 142, 173)"] { color: #d7a7ce !important; } /* liczby */
+.swagger-ui .microlight span[style*="rgb(235, 203, 139)"] { color: #f0cf84 !important; } /* wartości szczególne */
+
+.swagger-ui .copy-to-clipboard { background: color-mix(in srgb, var(--bg) 85%, #fff); border-radius: 8px; }
+.swagger-ui .copy-to-clipboard button { background-color: transparent; }
+.swagger-ui .curl-command, .swagger-ui .request-url { margin-bottom: 12px; }
+
+/* Ścieżki wycofywane: Swagger je wyszarza (opacity 0.6), przez co tekst znika w tle. */
+.swagger-ui .opblock.opblock-deprecated { opacity: 1; background: var(--paper); border-color: var(--line); border-left-color: var(--muted); }
+.swagger-ui .opblock.opblock-deprecated .opblock-summary-method { background: var(--muted); }
+
+/* Na stronie jest tylko odczyt — okno do wpisania tokenu nie jest potrzebne. */
+.swagger-ui .auth-wrapper, .swagger-ui .authorization__btn { display: none; }
+
+/* Drobne napisy, które w Swaggerze są szare albo zielone i nikną w tle. */
+.swagger-ui .model-example { background: none; color: var(--text); }
+.swagger-ui .tab li button.tablinks { color: var(--text); }
+.swagger-ui .parameter__in, .swagger-ui .parameter__extension { color: var(--muted); }
+.swagger-ui .parameter__name.required span, .swagger-ui .parameter__name.required::after { color: #b03022; }
+.swagger-ui .response-control-media-type__accept-message,
+.swagger-ui .response-control-media-type__accept-message code { color: #1e6b3e; }
+.swagger-ui .response-control-media-type--accept-controller select { border-color: #1e6b3e; }
+.swagger-ui .download-contents { background: color-mix(in srgb, var(--bg) 75%, #fff); color: #fff; }
+.swagger-ui .json-schema-2020-12-expand-deep-button { color: var(--muted); }
+/* Jeden krój w całym opisie, także tam, gdzie Swagger wstawia swój bezszeryfowy. */
+.swagger-ui .info a, .swagger-ui .opblock-tag small, .swagger-ui .opblock-tag small p,
+.swagger-ui section.models h4, .swagger-ui section.models h4 button,
+.swagger-ui .json-schema-2020-12__title, .swagger-ui .json-schema-2020-12-expand-deep-button { font-family: var(--font); }
+.swagger-ui .info code, .swagger-ui .renderedMarkdown code { color: var(--text); font-family: var(--mono); }

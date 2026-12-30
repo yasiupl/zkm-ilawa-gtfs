@@ -233,7 +233,7 @@ export function makeData(dataRoot, { registers, profile, slug = SLUG, withReleas
   const row = (date, vehicle, readMs, trip) => JSON.stringify({
     v: 1, service_date: date, trip: trip ? `${slug}:${trip}` : null, level: trip ? 1 : null, reason: null, vehicle, line: '3', variant: '3_4_0',
     task: null, brigade: null, lat: 53.58, lon: 19.57, delay: 30, delay_rejected: false, next_stop: '02002', next_stop_seq: 2,
-    planned_start: null, start_time: null, read_ms: readMs, fetched_ms: readMs, t: Math.floor(readMs / 1000), pojazdy: [],
+    planned_start: null, start_time: null, read_ms: readMs, fetched_ms: readMs, t: Math.floor(readMs / 1000),
   });
   const day0 = Date.parse(`${CLOSED_DAY}T07:00:00Z`);
   write(path.join(rt, 'archive', `${CLOSED_DAY}.jsonl.gz`), zlib.gzipSync(`${row(CLOSED_DAY, '03', day0, 'Z1-R-3-04-0-0800')}\n${row(CLOSED_DAY, '04', day0 + 1000, null)}\n`));

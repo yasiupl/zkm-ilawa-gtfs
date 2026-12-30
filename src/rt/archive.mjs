@@ -10,8 +10,8 @@
 // chwili niezmienny: nic tu nie dopisuje do zamkniętej doby i nic nie kasuje danych (NF8) —
 // zamknięcie to zapis `.gz` obok i dopiero po nim usunięcie postaci niespakowanej.
 //
-// Kształt wiersza jest nadzbiorem dotychczasowego (`t`, `pojazdy: [...]`), schemat:
-// `schemas/rt-archive.schema.json`.
+// Kształt wiersza opisuje `schemas/rt-archive.schema.json`. Doby zamknięte wcześniej mogą mieć
+// w wierszu także dawny blok `pojazdy`; nikt go tu nie czyta, a zamkniętych plików nie zmieniamy.
 import fs from 'node:fs';
 import path from 'node:path';
 import zlib from 'node:zlib';
@@ -52,24 +52,7 @@ export function archiveRow({ vehicle: v, binding: b, next }, { fetchedMs, slug }
     start_time: bound ? b.startTime : null,
     read_ms: v.readMs,
     fetched_ms: fetchedMs,
-    // Zgodność z dotychczasowym archiwum: jeden pojazd w tablicy `pojazdy`.
     t: seconds(fetchedMs),
-    pojazdy: [{
-      pojazd: v.side,
-      linia: orNull(v.line),
-      wariant: orNull(v.variantId),
-      zadanie: orNull(v.task),
-      brygada: orNull(v.brigade),
-      kurs: bound ? b.tripId : null,
-      poziomWiazania: b.level,
-      zrodloKursu: bound ? 'schedule' : null,
-      lat: Number.isFinite(v.lat) ? v.lat : null,
-      lon: Number.isFinite(v.lon) ? v.lon : null,
-      odchylka: Number.isInteger(v.delaySec) ? v.delaySec : null,
-      nastepny: orNull(v.nextStopId),
-      wRuchu: true,
-      odczyt: seconds(v.readMs),
-    }],
   };
 }
 

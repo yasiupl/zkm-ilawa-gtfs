@@ -175,18 +175,18 @@ for (const mode of MODES) {
       assert.match(tides.text(), /^location_ping_id,/);
     });
 
-    test('ścieżki 1.0.0 zachowują dotychczasowe pola', async () => {
+    test('ścieżki 1.0.0 mają angielskie pola', async () => {
       const archive = (await s.get(`/${SLUG}/gtfs-rt/archive`)).json();
-      for (const k of ['wlaczone', 'dni', 'od', 'do', 'bajtow']) assert.ok(k in archive, `gtfs-rt/archive.${k}`);
+      for (const k of ['enabled', 'dates', 'from', 'to', 'bytes']) assert.ok(k in archive, `gtfs-rt/archive.${k}`);
       const days = (await s.get(`/${SLUG}/v1/history/days`)).json();
-      for (const k of ['dni', 'od', 'do']) assert.ok(k in days, `v1/history/days.${k}`);
+      for (const k of ['day_count', 'from', 'to']) assert.ok(k in days, `v1/history/days.${k}`);
       const st = (await s.get(`/${SLUG}/status`)).json();
       assert.equal(st.ok, true);
       for (const k of ['total', 'inService']) assert.equal(typeof st.vehicles[k], 'number', `status.vehicles.${k}`);
       assert.equal(typeof st.matched.schedule, 'number');
       const releases = (await s.get(`/${SLUG}/gtfs/releases.json`)).json();
-      assert.equal(releases.aktualne, s.inst.releaseName);
-      assert.ok(releases.wydania.every((w) => w.url === `${PUB}/gtfs/releases/${w.wersja}.zip`));
+      assert.equal(releases.current, s.inst.releaseName);
+      assert.ok(releases.releases.every((w) => w.url === `${PUB}/gtfs/releases/${w.version}.zip`));
     });
 
     test('strona /komunikacja/ (z innego pochodzenia): warianty, pojazdy, status', async () => {

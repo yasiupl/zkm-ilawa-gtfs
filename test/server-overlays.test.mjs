@@ -210,16 +210,16 @@ for (const mode of MODES) {
       assert.deepEqual(Object.keys(l3), ['route_id', 'route_short_name', 'route_long_name', 'route_color', 'route_text_color']);
       const byId = new Map(v.variants.map((x) => [x.variant_id, x]));
       const v340 = byId.get('3_4_0');
-      assert.deepEqual(Object.keys(v340), ['variant_id', 'route_id', 'route_short_name', 'variant_no', 'direction_id', 'trip_headsign', 'stop_ids', 'basic', 'basic_note', 'trips']);
+      assert.deepEqual(Object.keys(v340), ['variant_id', 'route_id', 'route_short_name', 'variant_no', 'direction_id', 'trip_headsign', 'stop_ids', 'basic', 'basic_note', 'trip_count', 'trips_by_day_type']);
       assert.equal(v340.variant_no, 4);
       assert.equal(v340.direction_id, 0);
-      assert.equal(v340.trips.R, 3);
-      assert.equal(v340.trips.S, 1);
-      assert.equal(v340.trips.N, 0);
-      assert.equal(v340.trips.total, 4);
+      assert.equal(v340.trips_by_day_type.R, 3);
+      assert.equal(v340.trips_by_day_type.S, 1);
+      assert.equal(v340.trips_by_day_type.N, 0);
+      assert.equal(v340.trip_count, 4);
       const v350 = byId.get('3_5_0');
-      assert.equal(v350.trips.total, 0);
-      assert.ok(Object.values(v350.trips).every((n) => n === 0));
+      assert.equal(v350.trip_count, 0);
+      assert.ok(Object.values(v350.trips_by_day_type).every((n) => n === 0));
       assert.equal(v350.stop_ids.filter((s) => s === '020-02').length, 2, '3_5_0: 020-02 dwa razy');
       const only3 = (await a.get(`/${SLUG}/v1/variants?route_id=L3`)).json();
       assert.ok(only3.variants.length >= 2 && only3.variants.every((x) => x.route_id === 'L3' && x.route_short_name === '3'));
@@ -310,7 +310,7 @@ test('v1/variants na wydaniu referencyjnym: 3_4_0 = R 11, S 6, N 3', { skip: !(R
   try {
     const v = (await s.get(`/${SLUG}/v1/variants?route_id=L3`)).json();
     const v340 = v.variants.find((x) => x.variant_id === '3_4_0');
-    assert.deepEqual({ R: v340.trips.R, S: v340.trips.S, N: v340.trips.N, total: v340.trips.total }, { R: 11, S: 6, N: 3, total: 20 });
+    assert.deepEqual({ R: v340.trips_by_day_type.R, S: v340.trips_by_day_type.S, N: v340.trips_by_day_type.N, total: v340.trip_count }, { R: 11, S: 6, N: 3, total: 20 });
   } finally {
     await s.close();
     cleanup(releasesRoot);

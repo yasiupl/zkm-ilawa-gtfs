@@ -177,7 +177,7 @@ paths:
       tags: [core]
       operationId: rtArchiveIndex
       summary: "Index of the realtime archive"
-      description: "Service days kept in the realtime archive. `days[]` gives the `service_date`, size and file URL of each day and whether it is closed. `dates`, `from`, `to` and `bytes` are the day list, first day, last day and total bytes."
+      description: "Service days kept in the realtime archive. `days[]` gives the `service_date`, size and file URL of each day and whether it is closed. `service_dates`, `from`, `to` and `bytes` are the day list, first day, last day and total bytes."
       responses:
         "200":
           description: "Archive index."
@@ -350,7 +350,7 @@ paths:
       tags: [api]
       operationId: variants
       summary: "Lines and route variants with trip counts from the current release"
-      description: "Stop sequence of each variant (`stop_ids`, repeats included), direction, headsign and whether it is the basic variant. `trips` counts trips per day type from the current release by `trip_id`, not from the register; a variant without trips has zeros."
+      description: "Stop sequence of each variant (`stop_ids`, repeats included), direction, headsign and whether it is the basic variant. `trip_count` and `trips_by_day_type` count trips from the current release by `trip_id`, not from the register; a variant without trips has zeros."
       parameters:
         - name: route_id
           in: query
@@ -1036,7 +1036,7 @@ components:
           type: array
           items:
             type: object
-            required: [variant_id, route_id, route_short_name, variant_no, direction_id, trip_headsign, stop_ids, basic, basic_note, trips]
+            required: [variant_id, route_id, route_short_name, variant_no, direction_id, trip_headsign, stop_ids, basic, basic_note, trip_count, trips_by_day_type]
             properties:
               variant_id:
                 type: string
@@ -1060,9 +1060,12 @@ components:
                 type: boolean
               basic_note:
                 type: [string, "null"]
-              trips:
+              trip_count:
+                type: integer
+                description: "Number of trips in the current release."
+              trips_by_day_type:
                 type: object
-                description: "Trips in the current release per operator's day type, and in `total`."
+                description: "Trips in the current release per operator's day type."
                 additionalProperties:
                   type: integer
     TripRegister:
@@ -1075,13 +1078,13 @@ components:
         summary:
           type: object
           properties:
-            trips:
+            trip_count:
               type: integer
-            active:
+            active_count:
               type: integer
-            with_operator_trip_id:
+            with_operator_trip_id_count:
               type: integer
-            with_block_id:
+            with_block_id_count:
               type: integer
         trips:
           type: array
@@ -1106,7 +1109,7 @@ components:
                 type: [string, "null"]
               source:
                 type: [string, "null"]
-              confirmations:
+              confirmation_count:
                 type: [integer, "null"]
               checked_at:
                 type: [string, "null"]
@@ -1198,7 +1201,7 @@ components:
                 type: integer
               last_ms:
                 type: integer
-              readings:
+              reading_count:
                 type: integer
               vehicle_ids:
                 type: array
@@ -1242,12 +1245,22 @@ components:
                 type: [string, "null"]
               snapshot_age_s:
                 type: [number, "null"]
-              vehicles:
-                type: [object, "null"]
+              bound_count:
+                type: [integer, "null"]
+                description: "Vehicles with a recognised trip."
+              unbound_count:
+                type: [integer, "null"]
+                description: "Vehicles without a recognised trip."
               binding_levels:
                 type: [object, "null"]
+                description: "Number of vehicles by trip matching level."
+              binding_conflict_count:
+                type: [integer, "null"]
+              calendar_mismatch:
+                type: [boolean, "null"]
               gate:
                 type: [object, "null"]
+                description: "Quality gate result of the last build."
     ReleaseIndex:
       type: object
       properties:
@@ -1281,7 +1294,7 @@ components:
                 type: [string, "null"]
               counts:
                 type: object
-                description: "Counts: `stops`, `routes`, `trips`, `stop_times`, `services`, `shapes`."
+                description: "Counts: `stop_count`, `route_count`, `trip_count`, `stop_time_count`, `service_count`, `shape_count`."
                 additionalProperties:
                   type: integer
               gate:
@@ -1290,13 +1303,13 @@ components:
                 properties:
                   publish:
                     type: boolean
-                  errors:
+                  error_count:
                     type: integer
-                  warnings:
+                  warning_count:
                     type: integer
                   external_check:
                     type: [object, "null"]
-                    description: "Comparison with departures on the operator's pages: `departures`, `matched`, `broken`."
+                    description: "Comparison with departures on the operator's pages: `departure_count`, `matched_count`, `broken_count`."
               manifest:
                 type: object
                 description: "What the release was built from."
@@ -1308,7 +1321,7 @@ components:
       properties:
         enabled:
           type: boolean
-        dates:
+        service_dates:
           type: array
           description: "Days, YYYY-MM-DD."
           items:
@@ -1336,7 +1349,7 @@ components:
     HistoryDays:
       type: object
       properties:
-        days:
+        service_dates:
           type: array
           description: "Days, YYYY-MM-DD."
           items:
@@ -1347,15 +1360,15 @@ components:
           type: [string, "null"]
         day_count:
           type: integer
-        observations_written:
+        written_observation_count:
           type: integer
           description: "Readings stored since the server started."
-        duplicates_skipped:
+        skipped_duplicate_count:
           type: integer
     PunctualityStats:
       type: object
       properties:
-        observations:
+        observation_count:
           type: integer
           description: "Number of stop passages."
         median:
@@ -1372,7 +1385,7 @@ components:
         punctual_percent:
           type: [number, "null"]
           description: "Share of punctual passages in percent."
-        punctual:
+        punctual_count:
           type: integer
           description: "Number of punctual passages."
         punctual_ratio:
@@ -1389,31 +1402,29 @@ components:
           type: [string, "null"]
         closed:
           type: boolean
-        range:
-          type: object
-          description: "First and last reading."
-          properties:
-            from:
-              type: [string, "null"]
-            to:
-              type: [string, "null"]
-        total:
+        first_reading_at:
+          type: [string, "null"]
+          description: "First reading."
+        last_reading_at:
+          type: [string, "null"]
+          description: "Last reading."
+        punctuality:
           $ref: "#/components/schemas/PunctualityStats"
-        vehicles:
+        vehicle_count:
           type: integer
-        trips:
+        trip_count:
           type: integer
-        routes:
+        punctuality_by_route:
           type: object
           description: "By route (`route_id`)."
           additionalProperties:
             $ref: "#/components/schemas/PunctualityStats"
-        hours:
+        punctuality_by_hour:
           type: object
           description: "By hour."
           additionalProperties:
             $ref: "#/components/schemas/PunctualityStats"
-        stops:
+        punctuality_by_stop:
           type: object
           description: "By stop."
           additionalProperties:
@@ -1424,11 +1435,14 @@ components:
           type: array
           items:
             type: integer
-        archive_rows:
+        archive_row_count:
           type: integer
-        histograms:
+        histogram:
           type: object
           description: "Number of passages by deviation in seconds."
+        histogram_by_route:
+          type: object
+          description: "The same by route (`route_id`)."
     HistorySummary:
       type: object
       properties:
@@ -1438,14 +1452,14 @@ components:
           type: string
         day_count:
           type: integer
-        observations:
+        observation_count:
           type: integer
         route_id:
           type: [string, "null"]
           description: "Route from the query."
-        total:
+        punctuality:
           $ref: "#/components/schemas/PunctualityStats"
-        routes:
+        punctuality_by_route:
           type: object
           description: "By route (`route_id`)."
           additionalProperties:
@@ -1457,7 +1471,7 @@ components:
             properties:
               service_date:
                 type: string
-              observations:
+              observation_count:
                 type: integer
               median:
                 type: [number, "null"]

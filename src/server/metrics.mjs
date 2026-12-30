@@ -45,7 +45,7 @@ function lastPunctuality(op, nowMs, log) {
     for (const d of days) {
       const file = path.join(dir, d, 'punctuality.json');
       if (!fs.existsSync(file)) continue;
-      value = JSON.parse(fs.readFileSync(file, 'utf8'))?.total?.punctual_ratio ?? null;
+      value = JSON.parse(fs.readFileSync(file, 'utf8'))?.punctuality?.punctual_ratio ?? null;
       break;
     }
   } catch (e) {

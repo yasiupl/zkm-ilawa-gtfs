@@ -14,7 +14,7 @@ import { currentRows, parseArchive } from './archive.mjs';
 import { describeHistogram } from './stats.mjs';
 
 /** Wersja kształtu zestawienia doby. */
-export const PUNCTUALITY_VERSION = 2;
+export const PUNCTUALITY_VERSION = 3;
 
 export const PUNCTUAL_MIN_S = -60;
 export const PUNCTUAL_MAX_S = 300;
@@ -80,14 +80,14 @@ export function statsOfHistogram(h) {
   for (const [v, n] of h) if (isPunctual(v)) punctual += n;
   const ratio = d.count ? punctual / d.count : null;
   return {
-    observations: d.count,
+    observation_count: d.count,
     median: d.median === null ? null : Math.round(d.median),
     mean: d.mean === null ? null : Math.round(d.mean),
     p90: d.p90,
     min: d.min,
     max: d.max,
     punctual_percent: ratio === null ? null : Math.round(ratio * 100),
-    punctual,
+    punctual_count: punctual,
     punctual_ratio: ratio === null ? null : Math.round(ratio * 10000) / 10000,
   };
 }
@@ -124,23 +124,20 @@ export function daySummary(date, rows, { profile, builtMs, closed }) {
     v: PUNCTUALITY_VERSION,
     service_date: date,
     built_at: builtMs === null ? null : isoLocal(builtMs, profile.tz),
-    range: times.length
-      ? { from: isoLocal(minOf(times), profile.tz), to: isoLocal(maxOf(times), profile.tz) }
-      : { from: null, to: null },
-    total: statsOf(delays),
-    vehicles: new Set(passages.map((p) => p.vehicle_id)).size,
-    trips: new Set(passages.map((p) => `${p.trip_id}|${p.service_date}`)).size,
-    routes: groupStats(passages, (p) => p.route_id),
-    hours: groupStats(passages, (p) => p.hour),
-    stops: groupStats(passages, (p) => p.stop_id),
+    first_reading_at: times.length ? isoLocal(minOf(times), profile.tz) : null,
+    last_reading_at: times.length ? isoLocal(maxOf(times), profile.tz) : null,
+    punctuality: statsOf(delays),
+    vehicle_count: new Set(passages.map((p) => p.vehicle_id)).size,
+    trip_count: new Set(passages.map((p) => `${p.trip_id}|${p.service_date}`)).size,
+    punctuality_by_route: groupStats(passages, (p) => p.route_id),
+    punctuality_by_hour: groupStats(passages, (p) => p.hour),
+    punctuality_by_stop: groupStats(passages, (p) => p.stop_id),
     closed,
     unit: 'stop_passage',
     punctual_window_s: [PUNCTUAL_MIN_S, PUNCTUAL_MAX_S],
-    archive_rows: rows.length,
-    histograms: {
-      all: histogramJson(histogramOf(delays)),
-      routes: Object.fromEntries([...routes].sort((a, b) => byText(a[0], b[0])).map(([k, v]) => [k, histogramJson(histogramOf(v))])),
-    },
+    archive_row_count: rows.length,
+    histogram: histogramJson(histogramOf(delays)),
+    histogram_by_route: Object.fromEntries([...routes].sort((a, b) => byText(a[0], b[0])).map(([k, v]) => [k, histogramJson(histogramOf(v))])),
   };
 }
 
@@ -154,7 +151,7 @@ export function rangeSummary(days, { from, to, routeId = null }) {
   const byRoute = new Map();
   const merge = (target, h) => { for (const [k, n] of h) target.set(k, (target.get(k) ?? 0) + n); };
   for (const d of days) {
-    for (const [r, h] of Object.entries(d.histograms.routes)) {
+    for (const [r, h] of Object.entries(d.histogram_by_route)) {
       if (routeId !== null && r !== String(routeId)) continue;
       if (!byRoute.has(r)) byRoute.set(r, new Map());
       const hist = histogramFromJson(h);
@@ -167,16 +164,16 @@ export function rangeSummary(days, { from, to, routeId = null }) {
     from,
     to,
     day_count: days.length,
-    observations: total.observations,
+    observation_count: total.observation_count,
     route_id: routeId,
-    total,
-    routes: Object.fromEntries([...byRoute].sort((a, b) => byText(a[0], b[0])).map(([r, h]) => {
+    punctuality: total,
+    punctuality_by_route: Object.fromEntries([...byRoute].sort((a, b) => byText(a[0], b[0])).map(([r, h]) => {
       const s = statsOfHistogram(h);
-      return [r, { observations: s.observations, median: s.median, punctual_percent: s.punctual_percent, p90: s.p90, punctual_ratio: s.punctual_ratio }];
+      return [r, { observation_count: s.observation_count, median: s.median, punctual_percent: s.punctual_percent, p90: s.p90, punctual_ratio: s.punctual_ratio }];
     })),
     days: days.map((d) => {
-      const s = routeId === null ? d.total : statsOfHistogram(histogramFromJson(d.histograms.routes[routeId]));
-      return { service_date: d.service_date, observations: s.observations, median: s.median, punctual_percent: s.punctual_percent };
+      const s = routeId === null ? d.punctuality : statsOfHistogram(histogramFromJson(d.histogram_by_route[routeId]));
+      return { service_date: d.service_date, observation_count: s.observation_count, median: s.median, punctual_percent: s.punctual_percent };
     }),
   };
 }

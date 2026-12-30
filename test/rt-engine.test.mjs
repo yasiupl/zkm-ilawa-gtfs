@@ -135,18 +135,18 @@ test('11.8: punktualność — przejazd przez słupek, mediana i udział punktua
   const dir = tmp('punct');
   const engine = runLive(dir, scenario());
   const day = engine.history.day(D);
-  assert.equal(day.total.observations, 3); // 7: 001-01, 002-01; 4: 002-01
-  assert.deepEqual(Object.keys(day.routes), ['L1']);
+  assert.equal(day.punctuality.observation_count, 3); // 7: 001-01, 002-01; 4: 002-01
+  assert.deepEqual(Object.keys(day.punctuality_by_route), ['L1']);
   assert.equal(day.closed, true);
-  assert.equal(day.total.punctual_percent, 100);
+  assert.equal(day.punctuality.punctual_percent, 100);
   const file = JSON.parse(fs.readFileSync(path.join(dir, 'punctuality', `${D}.json`), 'utf8'));
   assert.deepEqual(file, day);
   const sum = engine.history.summary(D, D);
-  assert.equal(sum.observations, 3);
-  assert.equal(sum.routes.L1.median, day.routes.L1.median);
-  assert.deepEqual(engine.history.summary(D, D, { routeId: 'L1' }).total, day.routes.L1);
-  assert.equal(engine.history.summary(D, D, { routeId: 'L9' }).observations, 0);
-  assert.deepEqual(engine.history.days().days, [D]);
+  assert.equal(sum.observation_count, 3);
+  assert.equal(sum.punctuality_by_route.L1.median, day.punctuality_by_route.L1.median);
+  assert.deepEqual(engine.history.summary(D, D, { routeId: 'L1' }).punctuality, day.punctuality_by_route.L1);
+  assert.equal(engine.history.summary(D, D, { routeId: 'L9' }).observation_count, 0);
+  assert.deepEqual(engine.history.days().service_dates, [D]);
   assert.equal(engine.history.journeys(D).journeys.length, 3);
 });
 

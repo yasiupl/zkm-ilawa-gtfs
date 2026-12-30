@@ -14,6 +14,7 @@ import { writeZip } from '../../../src/lib/zip.mjs';
 import { toCsv } from '../../../src/lib/csv.mjs';
 import { formatHms } from '../../../src/lib/time.mjs';
 import { openReleases } from '../../../src/releases/store.mjs';
+import { PUNCTUALITY_VERSION } from '../../../src/rt/punctuality.mjs';
 import { loadRegisters } from '../../../src/registers/load.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -215,7 +216,7 @@ export function makeData(dataRoot, { registers, profile, slug = SLUG, withReleas
     write(path.join(derived, 'netex.zip'), writeZip([{ name: 'netex.xml', data: '<?xml version="1.0" encoding="UTF-8"?>\n<PublicationDelivery version="1.1"><!-- test --></PublicationDelivery>\n' }], { date: '2026-09-01' }));
     const stopFeatures = [...registers.variants.get('3_4_0').stops.slice(0, 3)].map((id) => ({ type: 'Feature', id, geometry: { type: 'Point', coordinates: [registers.stops.get(id).stop_lon, registers.stops.get(id).stop_lat] }, properties: { stop_id: id, stop_name: registers.stops.get(id).stop_name, route_ids: ['L3'], route_short_names: ['3'] } }));
     write(path.join(derived, 'stops.geojson'), `${JSON.stringify({ type: 'FeatureCollection', properties: { feed_version: FEED_VERSION }, features: stopFeatures })}\n`);
-    const line = (variant, lineId, coords, trips) => ({ type: 'Feature', id: variant, geometry: { type: 'LineString', coordinates: coords }, properties: { route_id: `L${lineId}`, route_short_name: lineId, route_long_name: null, route_color: '123456', variant_id: variant, direction_id: 0, shape_id: `S-${variant}`, trip_headsigns: ['Dworcowa'], variants: 1, trips, geometry_source: 'routing' } });
+    const line = (variant, lineId, coords, trips) => ({ type: 'Feature', id: variant, geometry: { type: 'LineString', coordinates: coords }, properties: { route_id: `L${lineId}`, route_short_name: lineId, route_long_name: null, route_color: '123456', variant_id: variant, direction_id: 0, shape_id: `S-${variant}`, trip_headsigns: ['Dworcowa'], variant_count: 1, trip_count: trips, geometry_source: 'routing' } });
     write(path.join(derived, 'routes.geojson'), `${JSON.stringify({ type: 'FeatureCollection', properties: { feed_version: FEED_VERSION, split: 'variant' }, features: [
       line('3_4_0', '3', [[19.57, 53.58], [19.58, 53.59]], 4),
       line('3_5_0', '3', [[19.56, 53.57], [19.57, 53.58]], 0),
@@ -223,7 +224,7 @@ export function makeData(dataRoot, { registers, profile, slug = SLUG, withReleas
     ] })}\n`);
   }
   write(path.join(out, 'history', CLOSED_DAY, 'tides.zip'), tidesZip());
-  write(path.join(out, 'history', CLOSED_DAY, 'punctuality.json'), JSON.stringify({ v: 2, service_date: CLOSED_DAY, total: { observations: 2, punctual_percent: 50, punctual_ratio: 0.5 } }));
+  write(path.join(out, 'history', CLOSED_DAY, 'punctuality.json'), JSON.stringify({ v: PUNCTUALITY_VERSION, service_date: CLOSED_DAY, punctuality: { observation_count: 2, punctual_percent: 50, punctual_ratio: 0.5 } }));
   write(path.join(out, 'reports', 'build.json'), JSON.stringify({ operator: slug, gate: { passed: true }, counts: { trips: TRIPS.length } }));
   write(path.join(out, 'reports', 'reconciliation.json'), JSON.stringify({ operator: slug, findings: [] }));
   write(path.join(out, 'state', 'nightly.json'), JSON.stringify({ build_end_ms: NOW_MS - 3600000, gate_passed: true, findings: { error: 0, warning: 2 }, feed_version: FEED_VERSION, release: releaseName }));

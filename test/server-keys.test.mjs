@@ -66,6 +66,7 @@ function polishNames(names, out = new Set()) {
 }
 const POLISH = new Set([...polishNames(keys.RELEASES), 'dni', 'dzien', 'od', 'do', 'razem', 'linie', 'godziny', 'slupki', 'mediana', 'obserwacji', 'punktualnosc',
   'poziomy', 'wlaczone', 'profil', 'sciezki', 'sciezka', 'wlasnyStan', 'wysoka', 'niska', 'tylko-człowiek', 'informacja', 'pojazdy']);
+for (const name of ['profile', 'brand']) POLISH.delete(name); // w manifeście to skróty, ale same słowa są angielskie
 
 function* fields(value, at = '') {
   if (Array.isArray(value)) for (const v of value) yield* fields(v, `${at}[]`);
@@ -81,6 +82,42 @@ const badName = (k) => POLISH.has(k) || FORBIDDEN.has(k) || !/^[^A-Z]*$/.test(k)
 const isData = (k) => /^L?\d+[A-Z]?$|^[A-Z]{1,2}$|^\d/.test(k);
 const badIn = (body) => [...new Set([...fields(body)].filter(([k]) => badName(k) && !isData(k)).map(([, at]) => at))];
 
+/** Typ i postać wartości; `null` i pusta lista nic nie mówią o typie. */
+function kindOf(v) {
+  if (v === null || (Array.isArray(v) && !v.length)) return null;
+  if (Array.isArray(v)) return `lista: ${[...new Set(v.map(kindOf).filter(Boolean))].sort().join(' albo ')}`;
+  if (typeof v !== 'string') return typeof v;
+  for (const [re, name] of [[/^\d{4}-\d\d-\d\dT/, 'chwila ISO 8601'], [/^\d{4}-\d\d-\d\d$/, 'RRRR-MM-DD'], [/^\d{8}$/, 'RRRRMMDD'], [/^\d\d:\d\d(:\d\d)?$/, 'godzina']]) {
+    if (re.test(v)) return name === 'godzina' ? `godzina ${v.length === 8 ? 'GG:MM:SS' : 'GG:MM'}` : name;
+  }
+  return 'napis';
+}
+/** Słowniki, których klucze są danymi (nazwa pliku, typ dnia, reguła), a nie nazwami pól. */
+const isMap = (name) => /_by_|^histogram|^(files|registers|convention)$/.test(name);
+/** GeoJSON (RFC 7946) nazywa tak samo współrzędne punktu i linii. */
+const GEOJSON = new Set(['coordinates']);
+
+/** Dopisuje do `seen` typ każdego pola: nazwa → typ → gdzie. */
+function collectKinds(value, where, seen) {
+  if (Array.isArray(value)) for (const v of value) collectKinds(v, where, seen);
+  else if (value && typeof value === 'object') {
+    for (const [k, v] of Object.entries(value)) {
+      const kind = kindOf(v);
+      if (kind && !isData(k) && !GEOJSON.has(k)) seen.set(k, new Map(seen.get(k)).set(kind, where));
+      if (isMap(k) && v && typeof v === 'object') for (const x of Object.values(v)) collectKinds(x, where, seen);
+      else collectKinds(v, where, seen);
+    }
+  }
+}
+const conflicts = (seen) => [...seen].filter(([, kinds]) => kinds.size > 1).map(([k, kinds]) => `${k}: ${[...kinds].map(([kind, at]) => `${kind} (${at})`).join(' / ')}`);
+
+/** Typ pola w schemacie opisu, w tych samych słowach co `typeof`. */
+function schemaKind(schema) {
+  if (schema.$ref) return schema.$ref;
+  const type = [].concat(schema.type ?? []).filter((t) => t !== 'null').map((t) => (t === 'integer' ? 'number' : t));
+  return type[0] === 'array' ? `array: ${schema.items ? schemaKind(schema.items) : ''}` : type.join('|');
+}
+
 /** Pola odpowiedzi, których nie ma w schemacie opisu. */
 function undocumented(value, schema, root, at = '') {
   if (schema.$ref) return undocumented(value, root.components.schemas[schema.$ref.split('/').at(-1)], root, at);
@@ -95,7 +132,7 @@ function undocumented(value, schema, root, at = '') {
 function* schemaFields(schema, at) {
   if (!schema || typeof schema !== 'object') return;
   for (const [k, v] of Object.entries(schema.properties ?? {})) {
-    yield [k, `${at}.${k}`];
+    yield [k, `${at}.${k}`, v];
     yield* schemaFields(v, `${at}.${k}`);
   }
   yield* schemaFields(schema.items, `${at}[]`);
@@ -104,7 +141,7 @@ function* schemaFields(schema, at) {
 
 test('indeks wydań: nazwy angielskie, istniejące pole ma pierwszeństwo', () => {
   const index = { wydania: [{ wersja: 'a', liczby: { linii: 6 }, manifest: { waznyOd: '2026-12-01' }, bramka: { bledow: 0, kontrola_zewnetrzna: { zgodnych: 5 } }, przejete: { uwaga: 'u' } }] };
-  assert.deepEqual(keys.english(index, keys.RELEASES), { releases: [{ release: 'a', counts: { routes: 6 }, manifest: { feed_start_date: '20261201' }, gate: { errors: 0, external_check: { matched: 5 } }, imported: { note: 'u' } }] });
+  assert.deepEqual(keys.english(index, keys.RELEASES), { releases: [{ release: 'a', counts: { route_count: 6 }, manifest: { feed_start_date: '20261201' }, gate: { error_count: 0, external_check: { matched_count: 5 } }, imported: { note: 'u' } }] });
   assert.deepEqual(keys.english({ wydania: [{ wersja: 'b', manifest: { valid_from: '2026-12-01', valid_to: '2027-02-28', pages_day: '2026-12-01' } }] }, keys.RELEASES), { releases: [{ release: 'b', manifest: { feed_start_date: '20261201', feed_end_date: '20270228', pages_day: '2026-12-01' } }] });
   assert.deepEqual(keys.english({ wydan: 1, count: 2 }, keys.RELEASES), { count: 2 });
   assert.equal(keys.english(null, keys.RELEASES), null);
@@ -119,9 +156,9 @@ test('raport uzgadniacza: nazwy wewnętrzne zamienione na każdym poziomie', () 
   };
   assert.deepEqual(keys.reconciliationKeys(report), {
     v: 1,
-    trips: { stats: { proposals: { high: 1, low: 2, human_only: 3, information: 4 }, trips: 9 }, examples: [{ trip_id: 'Z1', route_short_name: '1', trip_ids: ['Z1', 'Z2'], block_ids: ['1A'], status: 'replaced' }] },
-    stops: { names: { examples: [{ stop_name: 'Rynek', stop_id: '005-01' }] } },
-    routes: { names: { examples: [{ route_long_name: 'A–B', route_short_name: '1' }] } },
+    trip_checks: { stats: { proposal_counts: { high: 1, low: 2, human_only: 3, information: 4 }, trip_count: 9 }, examples: [{ trip_id: 'Z1', route_short_name: '1', trip_ids: ['Z1', 'Z2'], block_ids: ['1A'], status: 'replaced' }] },
+    stop_checks: { names: { examples: [{ stop_name: 'Rynek', stop_id: '005-01' }] } },
+    route_checks: { names: { examples: [{ route_long_name: 'A–B', route_short_name: '1' }] } },
   });
   assert.deepEqual(keys.reconciliationKeys({ v: 1 }), { v: 1 });
 });
@@ -161,7 +198,7 @@ for (const mode of MODES) {
     test('/status', async () => {
       const body = await get('/status');
       assert.deepEqual(badIn(body), []);
-      assert.ok(body.matched.levels);
+      assert.equal(typeof body.realtime.bound_count, 'number');
       assert.equal(typeof body.siri.enabled, 'boolean');
       assert.ok(body.siri.paths.length && body.netex.path);
     });
@@ -174,6 +211,33 @@ for (const mode of MODES) {
         assert.ok(rows.length);
         assert.deepEqual(badIn(rows), [], day);
         for (const k of ['trip_id', 'route_id', 'vehicle_id', 'latitude', 'longitude', 'stop_id', 'timestamp']) assert.ok(k in rows[0], k);
+      }
+    });
+
+    test('ta sama nazwa ma wszędzie ten sam typ i tę samą postać', async () => {
+      const seen = new Map();
+      for (const url of [...RESPONSES.map(([u]) => u), '/status']) collectKinds(await get(url), url, seen);
+      for (const day of [CLOSED_DAY, OPEN_DAY]) {
+        const res = await s.get(`/${SLUG}/gtfs-rt/archive/${day}.jsonl.gz`);
+        collectKinds(zlib.gunzipSync(res.body).toString('utf8').trim().split('\n').map((l) => JSON.parse(l)), 'archiwum RT', seen);
+      }
+      assert.ok(seen.size > 100, 'za mało pól, żeby test coś znaczył');
+      assert.deepEqual(conflicts(seen), []);
+    });
+
+    test('ta sama nazwa ma w opisie interfejsu jeden typ', async () => {
+      for (const file of ['openapi.yaml', 'openapi.yaml?lang=en']) {
+        const spec = parse((await s.get(`/${SLUG}/${file}`)).text());
+        const seen = new Map();
+        for (const [name, schema] of Object.entries(spec.components.schemas)) {
+          if (name === 'Problem') continue; // kształt błędu z RFC 9457, `status` to w nim kod HTTP
+          for (const [k, at, field] of schemaFields(schema, name)) {
+            const kind = schemaKind(field);
+            if (kind) seen.set(k, new Map(seen.get(k)).set(kind, at));
+          }
+        }
+        assert.ok(seen.size > 50);
+        assert.deepEqual(conflicts(seen), [], file);
       }
     });
 

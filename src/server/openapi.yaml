@@ -177,7 +177,7 @@ paths:
       tags: [core]
       operationId: rtArchiveIndex
       summary: "Indeks archiwum RT"
-      description: "Doby obsługi zapisane w archiwum RT: `dates`, `from`, `to`, `bytes` oraz `days[]` z dobą (`service_date`), rozmiarem, adresem pliku i informacją, czy doba jest zamknięta."
+      description: "Doby obsługi zapisane w archiwum RT: `service_dates`, `from`, `to`, `bytes` oraz `days[]` z dobą (`service_date`), rozmiarem, adresem pliku i informacją, czy doba jest zamknięta."
       responses:
         "200":
           description: "Indeks archiwum."
@@ -350,7 +350,7 @@ paths:
       tags: [api]
       operationId: variants
       summary: "Rejestr linii i wariantów z liczbą kursów z bieżącego wydania"
-      description: "Ciąg słupków wariantu (`stop_ids`, z powtórzeniami), kierunek, cel, wariant podstawowy. Liczba kursów `trips` według typu dnia jest liczona z bieżącego wydania po `trip_id`, nie z rejestru; wariant bez kursów ma zera."
+      description: "Ciąg słupków wariantu (`stop_ids`, z powtórzeniami), kierunek, cel, wariant podstawowy. Liczba kursów (`trip_count`) i podział według typu dnia (`trips_by_day_type`) są liczone z bieżącego wydania po `trip_id`, nie z rejestru; wariant bez kursów ma zera."
       parameters:
         - name: route_id
           in: query
@@ -1036,7 +1036,7 @@ components:
           type: array
           items:
             type: object
-            required: [variant_id, route_id, route_short_name, variant_no, direction_id, trip_headsign, stop_ids, basic, basic_note, trips]
+            required: [variant_id, route_id, route_short_name, variant_no, direction_id, trip_headsign, stop_ids, basic, basic_note, trip_count, trips_by_day_type]
             properties:
               variant_id:
                 type: string
@@ -1060,9 +1060,12 @@ components:
                 type: boolean
               basic_note:
                 type: [string, "null"]
-              trips:
+              trip_count:
+                type: integer
+                description: "Liczba kursów w bieżącym wydaniu."
+              trips_by_day_type:
                 type: object
-                description: "Liczba kursów z bieżącego wydania według typu dnia przewoźnika i razem (`total`)."
+                description: "Liczba kursów z bieżącego wydania według typu dnia przewoźnika."
                 additionalProperties:
                   type: integer
     TripRegister:
@@ -1075,13 +1078,13 @@ components:
         summary:
           type: object
           properties:
-            trips:
+            trip_count:
               type: integer
-            active:
+            active_count:
               type: integer
-            with_operator_trip_id:
+            with_operator_trip_id_count:
               type: integer
-            with_block_id:
+            with_block_id_count:
               type: integer
         trips:
           type: array
@@ -1106,7 +1109,7 @@ components:
                 type: [string, "null"]
               source:
                 type: [string, "null"]
-              confirmations:
+              confirmation_count:
                 type: [integer, "null"]
               checked_at:
                 type: [string, "null"]
@@ -1198,7 +1201,7 @@ components:
                 type: integer
               last_ms:
                 type: integer
-              readings:
+              reading_count:
                 type: integer
               vehicle_ids:
                 type: array
@@ -1242,12 +1245,22 @@ components:
                 type: [string, "null"]
               snapshot_age_s:
                 type: [number, "null"]
-              vehicles:
-                type: [object, "null"]
+              bound_count:
+                type: [integer, "null"]
+                description: "Pojazdy z rozpoznanym kursem."
+              unbound_count:
+                type: [integer, "null"]
+                description: "Pojazdy bez rozpoznanego kursu."
               binding_levels:
                 type: [object, "null"]
+                description: "Liczba pojazdów według poziomu wiązania z kursem."
+              binding_conflict_count:
+                type: [integer, "null"]
+              calendar_mismatch:
+                type: [boolean, "null"]
               gate:
                 type: [object, "null"]
+                description: "Wynik bramki ostatniej budowy."
     ReleaseIndex:
       type: object
       properties:
@@ -1281,7 +1294,7 @@ components:
                 type: [string, "null"]
               counts:
                 type: object
-                description: "Liczby: `stops`, `routes`, `trips`, `stop_times`, `services`, `shapes`."
+                description: "Liczby: `stop_count`, `route_count`, `trip_count`, `stop_time_count`, `service_count`, `shape_count`."
                 additionalProperties:
                   type: integer
               gate:
@@ -1290,13 +1303,13 @@ components:
                 properties:
                   publish:
                     type: boolean
-                  errors:
+                  error_count:
                     type: integer
-                  warnings:
+                  warning_count:
                     type: integer
                   external_check:
                     type: [object, "null"]
-                    description: "Porównanie z odjazdami ze stron przewoźnika: `departures`, `matched`, `broken`."
+                    description: "Porównanie z odjazdami ze stron przewoźnika: `departure_count`, `matched_count`, `broken_count`."
               manifest:
                 type: object
                 description: "Z czego zbudowano wydanie."
@@ -1308,7 +1321,7 @@ components:
       properties:
         enabled:
           type: boolean
-        dates:
+        service_dates:
           type: array
           description: "Doby RRRR-MM-DD."
           items:
@@ -1336,7 +1349,7 @@ components:
     HistoryDays:
       type: object
       properties:
-        days:
+        service_dates:
           type: array
           description: "Doby RRRR-MM-DD."
           items:
@@ -1347,15 +1360,15 @@ components:
           type: [string, "null"]
         day_count:
           type: integer
-        observations_written:
+        written_observation_count:
           type: integer
           description: "Odczyty zapisane od uruchomienia serwera."
-        duplicates_skipped:
+        skipped_duplicate_count:
           type: integer
     PunctualityStats:
       type: object
       properties:
-        observations:
+        observation_count:
           type: integer
           description: "Liczba przejazdów przez słupki."
         median:
@@ -1372,7 +1385,7 @@ components:
         punctual_percent:
           type: [number, "null"]
           description: "Udział punktualnych w procentach."
-        punctual:
+        punctual_count:
           type: integer
           description: "Liczba punktualnych."
         punctual_ratio:
@@ -1389,31 +1402,29 @@ components:
           type: [string, "null"]
         closed:
           type: boolean
-        range:
-          type: object
-          description: "Pierwszy i ostatni odczyt."
-          properties:
-            from:
-              type: [string, "null"]
-            to:
-              type: [string, "null"]
-        total:
+        first_reading_at:
+          type: [string, "null"]
+          description: "Pierwszy odczyt."
+        last_reading_at:
+          type: [string, "null"]
+          description: "Ostatni odczyt."
+        punctuality:
           $ref: "#/components/schemas/PunctualityStats"
-        vehicles:
+        vehicle_count:
           type: integer
-        trips:
+        trip_count:
           type: integer
-        routes:
+        punctuality_by_route:
           type: object
           description: "Według linii (`route_id`)."
           additionalProperties:
             $ref: "#/components/schemas/PunctualityStats"
-        hours:
+        punctuality_by_hour:
           type: object
           description: "Według godziny."
           additionalProperties:
             $ref: "#/components/schemas/PunctualityStats"
-        stops:
+        punctuality_by_stop:
           type: object
           description: "Według słupka."
           additionalProperties:
@@ -1424,11 +1435,14 @@ components:
           type: array
           items:
             type: integer
-        archive_rows:
+        archive_row_count:
           type: integer
-        histograms:
+        histogram:
           type: object
           description: "Liczba przejazdów według odchyłki w sekundach."
+        histogram_by_route:
+          type: object
+          description: "To samo według linii (`route_id`)."
     HistorySummary:
       type: object
       properties:
@@ -1438,14 +1452,14 @@ components:
           type: string
         day_count:
           type: integer
-        observations:
+        observation_count:
           type: integer
         route_id:
           type: [string, "null"]
           description: "Linia z zapytania."
-        total:
+        punctuality:
           $ref: "#/components/schemas/PunctualityStats"
-        routes:
+        punctuality_by_route:
           type: object
           description: "Według linii (`route_id`)."
           additionalProperties:
@@ -1457,7 +1471,7 @@ components:
             properties:
               service_date:
                 type: string
-              observations:
+              observation_count:
                 type: integer
               median:
                 type: [number, "null"]

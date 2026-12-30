@@ -209,7 +209,7 @@ for (const mode of MODES) {
         assert.ok(lines.length >= 1);
         for (const l of lines) JSON.parse(l);
         const index = (await s.get(`/${SLUG}/gtfs-rt/archive`)).json();
-        assert.ok(index.dates.includes(CLOSED_DAY));
+        assert.ok(index.service_dates.includes(CLOSED_DAY));
         assert.ok(index.days.some((d) => d.service_date === CLOSED_DAY && d.closed === true));
       } finally {
         s.setNow(NOW_MS);

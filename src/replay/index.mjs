@@ -218,12 +218,12 @@ export async function replayDay({ profile, raw, day, outRtDir, schedule, tripReg
     conflicts: stats.conflicts_total,
     feeds,
     punctuality: punct ? {
-      passages: punct.total.observations,
-      median_s: punct.total.median,
-      p90_s: punct.total.p90,
-      min_s: punct.total.min,
-      max_s: punct.total.max,
-      punctual_ratio: punct.total.punctual_ratio,
+      passages: punct.punctuality.observation_count,
+      median_s: punct.punctuality.median,
+      p90_s: punct.punctuality.p90,
+      min_s: punct.punctuality.min,
+      max_s: punct.punctuality.max,
+      punctual_ratio: punct.punctuality.punctual_ratio,
     } : null,
   };
 }

@@ -293,7 +293,9 @@ pełna lista stron z wykazu słupków, wzorców i rejestru wariantów, nie z pot
   ścieżkach wycofywanych (9.4).
 - **Jedna rzecz ma jedną nazwę**, tę samą w paczce, w archiwum, w dzienniku i w API: z GTFS, potem
   z GTFS-RT, potem z TIDES; własną tylko wtedy, gdy żaden z nich jej nie ma (`variant_id`,
-  `operator_trip_id`). Pilnuje tego `test/server-keys.test.mjs`. `trip_id` ma postać lokalną
+  `operator_trip_id`). **Ta sama nazwa ma wszędzie ten sam typ, jednostkę i format** (SPEC 9.2):
+  lista w liczbie mnogiej, liczba rzeczy `…_count`, `count` to długość listy obok, podział
+  `…_by_…`, chwila `…_at`. Pilnuje tego `test/server-keys.test.mjs`. `trip_id` ma postać lokalną
   (jak w `trips.txt`), linia ma `route_id` (`L1`) i `route_short_name` (`1`). Indeks wydań
   i raport uzgadniacza mają na dysku nazwy wewnętrzne; na odpowiedź zamienia je `src/server/keys.mjs`.
 - Zmiana kształtu wiersza archiwum albo dziennika podnosi jego `v`; doby w poprzednim kształcie
@@ -345,7 +347,7 @@ Uzgadniacz czyta dzienniki (klasa C) i archiwum surowe, nigdy wyników budowy (8
 - Zasady HTTP 9.3, warstwa zgodności 9.4 (lista ścieżek w teście), OpenAPI 3.1 z adresami
   i marką z konfiguracji, portal wydawcy.
 - `status`: `{ ready, publisher, operators: { <slug>: { release, feed_version, snapshot_age_s,
-  vehicles, binding_levels, gate } } }` — bez ścieżek na dysku.
+  bound_count, unbound_count, binding_levels, gate } } }` — bez ścieżek na dysku.
 
 ## 12. Dane testowe (`GTFS_TEST_DATA`)
 

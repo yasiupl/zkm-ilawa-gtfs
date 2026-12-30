@@ -147,7 +147,7 @@ export function createRtEngine({ profile, rtDir, log = null, registry = null, ad
       openRows.delete(d);
       if (info.closed) {
         const doc = writePunctuality(d, rows.length ? rows : archive.readRows(d));
-        if (doc) lastClosedRatio = { date: d, ratio: doc.total.punctual_ratio };
+        if (doc) lastClosedRatio = { date: d, ratio: doc.punctuality.punctual_ratio };
       }
       log?.info?.('doba archiwum RT zamknięta', { date: d, bytes: info.bytes, rows: info.rows });
     }
@@ -221,12 +221,12 @@ export function createRtEngine({ profile, rtDir, log = null, registry = null, ad
       days() {
         const days = archive.days();
         return {
-          days,
+          service_dates: days,
           from: days[0] ?? null,
           to: days.at(-1) ?? null,
           day_count: days.length,
-          observations_written: archive.counters.written,
-          duplicates_skipped: archive.counters.duplicates,
+          written_observation_count: archive.counters.written,
+          skipped_duplicate_count: archive.counters.duplicates,
         };
       },
       day(date) {
@@ -344,7 +344,7 @@ export function createRtEngine({ profile, rtDir, log = null, registry = null, ad
     const last = closed.at(-1);
     if (!last) return null;
     const doc = dayDoc(last, lastClock);
-    lastClosedRatio = { date: last, ratio: doc?.total?.punctual_ratio ?? null };
+    lastClosedRatio = { date: last, ratio: doc?.punctuality?.punctual_ratio ?? null };
     return lastClosedRatio.ratio;
   }
 

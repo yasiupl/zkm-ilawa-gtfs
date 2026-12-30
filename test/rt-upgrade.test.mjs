@@ -7,6 +7,7 @@ import path from 'node:path';
 import zlib from 'node:zlib';
 import { loadDeps } from '../src/server/index.mjs';
 import { upgradeRtData, upgradeRow } from '../src/rt/upgrade.mjs';
+import { PUNCTUALITY_VERSION } from '../src/rt/punctuality.mjs';
 import { validate } from '../src/lib/jsonschema.mjs';
 import { SCHEMAS_DIR } from '../src/config.mjs';
 import { startFixtureServer } from './fixtures/server/harness.mjs';
@@ -94,9 +95,9 @@ test('przeliczenie nie gubi treści, a wynik zgadza się ze schematami', () => {
   assert.deepEqual([log.journeys[1].trip_id, log.journeys[1].start_time], [null, '09:00:00']);
 
   const stats = jsonOf(rt, 'punctuality', `${CLOSED_DAY}.json`);
-  assert.equal(stats.v, 2);
+  assert.equal(stats.v, PUNCTUALITY_VERSION);
   assert.equal(stats.service_date, CLOSED_DAY);
-  assert.deepEqual(Object.keys(stats.routes), ['L3']);
+  assert.deepEqual(Object.keys(stats.punctuality_by_route), ['L3']);
 });
 
 test('oryginały zostają bajt w bajt, drugie uruchomienie nic nie zmienia', () => {
@@ -136,7 +137,7 @@ test('serwer przelicza dane przy starcie i wydaje je pod nowymi nazwami', async 
       assert.ok(rows.length && rows.every((r) => r.v === 2 && r.trip_id !== undefined && !('trip' in r)), day);
     }
     const day = (await s.get(`/${SLUG}/v1/history/days/${CLOSED_DAY}`)).json();
-    assert.ok('L3' in day.routes);
+    assert.ok('L3' in day.punctuality_by_route);
     const { journeys } = (await s.get(`/${SLUG}/v1/history/days/${CLOSED_DAY}/journeys`)).json();
     assert.equal(journeys[0].trip_id, KEY);
     assert.ok(s.lines.some((l) => l.includes('dane RT przeliczone')));

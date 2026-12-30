@@ -139,10 +139,10 @@ export function createStubEngine({ profile, rtDir, log, registry }) {
     history: {
       days() {
         const days = closedDays();
-        return { days, from: days[0] ?? null, to: days.at(-1) ?? null, day_count: days.length };
+        return { service_dates: days, from: days[0] ?? null, to: days.at(-1) ?? null, day_count: days.length };
       },
       day(date) {
-        return closedDays().includes(date) ? { v: 2, service_date: date, closed: true, total: { observations: 2, median: 30, punctual_percent: 100, punctual_ratio: 1 }, routes: {} } : null;
+        return closedDays().includes(date) ? { v: 2, service_date: date, closed: true, punctuality: { observation_count: 2, median: 30, punctual_percent: 100, punctual_ratio: 1 }, punctuality_by_route: {} } : null;
       },
       journeys(date) {
         return closedDays().includes(date) ? { v: 2, operator: profile.slug, service_date: date, closed: true, journeys: [] } : null;

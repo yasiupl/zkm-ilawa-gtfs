@@ -103,8 +103,8 @@ function routeView(fc, per, routeId) {
           route_long_name: p0.route_long_name ?? null,
           route_color: p0.route_color ?? null,
           trip_headsigns: uniq(list.flatMap((f) => f.properties?.trip_headsigns ?? [])).sort(),
-          variants: list.length,
-          trips: list.reduce((s, f) => s + (f.properties?.trips ?? 0), 0),
+          variant_count: list.length,
+          trip_count: list.reduce((s, f) => s + (f.properties?.trip_count ?? 0), 0),
           geometry_source: uniq(list.map((f) => f.properties?.geometry_source)).join('+') || null,
         },
       };
@@ -126,7 +126,7 @@ function legacyShapes(fc, line) {
         properties: {
           route_id: p.route_id, line: p.route_short_name, name: p.route_long_name, color: p.route_color ? `#${p.route_color}` : null,
           variant: p.variant_id, direction_id: p.direction_id, basic: p.basic, shape_id: p.shape_id, headsigns: p.trip_headsigns,
-          variants: p.variants, trips: p.trips, geometry_source: p.geometry_source, osm_extract_date: p.osm_extract_date,
+          variants: p.variant_count, trips: p.trip_count, geometry_source: p.geometry_source, osm_extract_date: p.osm_extract_date,
         },
       };
     }),
@@ -242,7 +242,7 @@ export function createApp({ cfg, operators, log, clock, adminToken }) {
   }
 
   function dayList(days) {
-    const list = Array.isArray(days) ? days : Array.isArray(days?.days) ? days.days : [];
+    const list = Array.isArray(days) ? days : days?.service_dates ?? [];
     return list.map((d) => (typeof d === 'string' ? d : d?.date)).filter((d) => DATE_RE.test(d ?? '')).sort();
   }
 
@@ -305,7 +305,7 @@ export function createApp({ cfg, operators, log, clock, adminToken }) {
       const days = [...((await c.op.engine.archiveDays()) ?? [])].sort((a, b) => String(a.date).localeCompare(String(b.date)));
       return ok({
         enabled: true,
-        dates: days.map((d) => d.date),
+        service_dates: days.map((d) => d.date),
         from: days[0]?.date ?? null,
         to: days.at(-1)?.date ?? null,
         bytes: days.reduce((s, d) => s + (Number(d.bytes) || 0), 0),
@@ -408,7 +408,9 @@ export function createApp({ cfg, operators, log, clock, adminToken }) {
     async historyJourneys(c, p) {
       if (!DATE_RE.test(p.date)) return badDate();
       const v = await c.op.engine.history.journeys(p.date);
-      return v ? ok(v, CACHE.short) : problem(404, 'Nie mamy dziennika obserwacji tej doby.');
+      if (!v) return problem(404, 'Nie mamy dziennika obserwacji tej doby.');
+      // Dziennik na dysku ma `readings` jako licznik; w API liczba to zawsze `…_count`.
+      return ok({ ...v, journeys: v.journeys.map(({ readings, ...j }) => ({ ...j, reading_count: readings })) }, CACHE.short);
     },
 
     async historySummary(c) {

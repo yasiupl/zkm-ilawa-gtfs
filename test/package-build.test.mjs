@@ -230,7 +230,7 @@ test('GeoJSON: każdy słupek osobnym punktem w prostokącie przewoźnika, przeb
     assert.ok(f.geometry.coordinates.length >= 2);
     assert.ok(registers.variants.has(f.properties.variant_id), f.id);
   }
-  assert.equal(routes.features.reduce((n, f) => n + f.properties.trips, 0), 347);
+  assert.equal(routes.features.reduce((n, f) => n + f.properties.trip_count, 0), 347);
   const lines = routes.features.map((f) => f.properties.route_short_name);
   assert.deepEqual(lines, [...lines].sort(naturalCompare), 'kolejność po linii');
 });

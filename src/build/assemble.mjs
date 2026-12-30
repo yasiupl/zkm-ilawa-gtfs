@@ -609,7 +609,7 @@ export function assemble({ documents, registers, profile, day = null }) {
       const t = Math.round((ta + ((tb - ta) * (i - a)) / (b - a)) / MIN) * MIN;
       stops[i].arr = t;
       stops[i].dep = t;
-      findings.add('7.2/10', 'interpolated', 'info', 'Słupek wariantu brakujący w środku przebiegu — czas interpolowany, timepoint=0', { ...ex, variant: v.id, stopId: stops[i].stopId, at: hm(t), unnamed_row: stops[i].control === null ? null : hm(stops[i].control) });
+      findings.add('7.2/10', 'interpolated', 'info', 'Słupek wariantu brakujący w środku przebiegu — czas interpolowany, timepoint=0', { ...ex, variant: v.id, stopId: stops[i].stopId, departure_time: hm(t), unnamed_row: stops[i].control === null ? null : hm(stops[i].control) });
     }
 
     courses.push({ run, variant: v, p, stops, letters, terminal, ex, own: false });
@@ -637,7 +637,7 @@ export function assemble({ documents, registers, profile, day = null }) {
       const dt = Math.max(MIN, med ?? MIN);
       s.arr = prev.dep + dt;
       s.dep = s.arr;
-      findings.add('7.2/2', 'terminal_added', 'info', 'Kraniec dołożony z rejestru wariantów (kurs od pierwszego słupka), timepoint=0', { ...c.ex, variant: c.variant.id, stopId: s.stopId, at: hm(s.arr), median_s: med, unnamed_row: s.control === null ? null : hm(s.control) });
+      findings.add('7.2/2', 'terminal_added', 'info', 'Kraniec dołożony z rejestru wariantów (kurs od pierwszego słupka), timepoint=0', { ...c.ex, variant: c.variant.id, stopId: s.stopId, arrival_time: hm(s.arr), median_s: med, unnamed_row: s.control === null ? null : hm(s.control) });
       if (med === null) findings.add('7.2/11', 'terminal_no_median', 'info', 'Odcinka do krańca nie ma w innych kursach — przyjęta minuta', { ...c.ex, variant: c.variant.id, segment: `${prev.stopId}>${s.stopId}` });
       if (s.control !== null && s.control !== s.arr) {
         findings.add('7.2/11', 'terminal_vs_source', 'info', 'Godzina wyliczona na krańcu różna od wiersza przebiegu bez nazwy', { ...c.ex, variant: c.variant.id, stopId: s.stopId, computed: hm(s.arr), row: hm(s.control) });

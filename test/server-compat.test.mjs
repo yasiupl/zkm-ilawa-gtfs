@@ -177,13 +177,12 @@ for (const mode of MODES) {
 
     test('ścieżki 1.0.0 mają angielskie pola', async () => {
       const archive = (await s.get(`/${SLUG}/gtfs-rt/archive`)).json();
-      for (const k of ['enabled', 'dates', 'from', 'to', 'bytes']) assert.ok(k in archive, `gtfs-rt/archive.${k}`);
+      for (const k of ['enabled', 'service_dates', 'from', 'to', 'bytes']) assert.ok(k in archive, `gtfs-rt/archive.${k}`);
       const days = (await s.get(`/${SLUG}/v1/history/days`)).json();
       for (const k of ['day_count', 'from', 'to']) assert.ok(k in days, `v1/history/days.${k}`);
       const st = (await s.get(`/${SLUG}/status`)).json();
       assert.equal(st.ok, true);
-      for (const k of ['total', 'in_service']) assert.equal(typeof st.vehicles[k], 'number', `status.vehicles.${k}`);
-      assert.equal(typeof st.matched.schedule, 'number');
+      for (const k of ['vehicle_count', 'in_service_count', 'bound_count', 'unbound_count']) assert.equal(typeof st.realtime[k], 'number', `status.realtime.${k}`);
       const releases = (await s.get(`/${SLUG}/gtfs/releases.json`)).json();
       assert.equal(releases.current, s.inst.releaseName);
       assert.ok(releases.releases.every((w) => w.url === `${PUB}/gtfs/releases/${w.release}.zip`));

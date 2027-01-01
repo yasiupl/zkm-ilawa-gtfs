@@ -104,6 +104,7 @@ A  <raw>/<slug>/surowe-rozklad/tresci/ab/<sha256>.gz       treść adresowana za
 A  <raw>/<slug>/surowe-zywe/RRRR-MM-DD.jsonl[.gz]          strumień (pojazdy, komunikaty), doba samowystarczalna
 A  <raw>/<slug>/migawka.json                               migawka pobieracza (src/archive/snapshot.mjs)
 A  <raw>/<slug>/stan/pobieracz-<źródło>.json               stan pobieracza dla metryk (writeState)
+A  <raw>/<slug>/stan/adres-<źródło>.json                   ostatni znany adres IP źródła, zapas na czas awarii DNS
 A  <raw>/<slug>/.blokada-<źródło>                          blokada jednego pisarza
 B  <releases>/<slug>/releases.json                         indeks wydań = wskaźnik bieżącego wydania (pole `aktualne`)
 B  <releases>/<slug>/releases/<początek>-<skrót>.zip       wydanie, niezmienne

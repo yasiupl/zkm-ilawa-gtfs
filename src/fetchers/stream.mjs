@@ -35,11 +35,15 @@ import { addDays, localParts, parseHms } from '../lib/time.mjs';
 import { operatorDirs } from '../config.mjs';
 import { archiveFor } from '../archive/raw.mjs';
 import { SNAPSHOT_FILE, emptySnapshot, readSnapshot, writeSnapshot } from '../archive/snapshot.mjs';
+import { useLastKnownAddress } from '../adapters/address.mjs';
 import { CONTENT_TYPE, epasazerPaths, epasazerUrl, fetchEpasazer } from '../adapters/epasazer/fetch.mjs';
 import { SOURCE, parseDeparturesDate, parseLines, parseStopPoints, parseVariants, sourceProfile } from '../adapters/epasazer/parse.mjs';
 
 export const LOCK_FILE = `.blokada-${SOURCE}`;
 export const STATE_FILE = path.join('stan', `pobieracz-${SOURCE}.json`);
+
+/** Ostatni znany adres źródła; nazwa spoza `pobieracz-*`, bo te pliki czytają metryki. */
+export const ADDRESS_FILE = path.join('stan', `adres-${SOURCE}.json`);
 
 export const EXIT_USAGE = 2;
 /** EX_TEMPFAIL: blokada zajęta przez żywego pisarza — drugi nie startuje. */
@@ -425,6 +429,9 @@ export function createStreamFetcher({ profile, brand, rawDir, log, intervalS = n
     intervalMs,
     files: { lock: lockFile, snapshot: snapshotFile, state: stateFile },
 
+    /** Zapas na czas awarii DNS; zwraca funkcję, która go wyłącza. */
+    useLastKnownAddress: () => useLastKnownAddress({ url: src.base_url, file: path.join(rawDir, ADDRESS_FILE), log }),
+
     /** Blokada jednego pisarza; `LockError`, gdy żywy pisarz już ją ma. */
     acquire() {
       lock = acquireLock(lockFile, { what: `pobieracz ${SOURCE} ${slug}`, staleMs });
@@ -546,6 +553,7 @@ export async function main(args, { cfg, log }) {
     throw e;
   }
 
+  const restoreLookup = fetchers.map((f) => f.useLastKnownAddress());
   const stop = new AbortController();
   const onSignal = (sig) => {
     if (stop.signal.aborted) return;
@@ -565,6 +573,7 @@ export async function main(args, { cfg, log }) {
   } finally {
     process.off('SIGTERM', onSignal);
     process.off('SIGINT', onSignal);
+    for (const restore of restoreLookup.reverse()) restore();
     for (const f of fetchers) f.release();
   }
 }
